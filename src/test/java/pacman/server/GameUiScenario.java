@@ -1,5 +1,7 @@
 package pacman.server;
 
+import java.util.Arrays;
+
 public final class GameUiScenario {
     private GameUiScenario() {
     }
@@ -22,6 +24,26 @@ public final class GameUiScenario {
             // The next server tick collects the original map's power item at (2,6).
             game.pacman.x = 1;
             game.pacman.y = 5;
+        }
+    }
+
+    public static void finishRound(PacmanServer server, String reason) {
+        synchronized (server) {
+            GameState game = server.getGameState();
+            switch (reason) {
+                case "ALL_PELLETS":
+                    for (boolean[] row : game.pellets) Arrays.fill(row, false);
+                    break;
+                case "NO_LIVES":
+                    game.lives = 1;
+                    placePlayersInContact(server);
+                    break;
+                case "TIMEOUT":
+                    game.remainingMs = 1;
+                    break;
+                default:
+                    throw new IllegalArgumentException(reason);
+            }
         }
     }
 

@@ -75,6 +75,7 @@ public class LobbyWindowTests {
                 expectLabel(first, "내 역할 · 팩맨");
                 expectLabel(second, "내 역할 · 유령");
                 checkGameplay(server, first, second);
+                checkRoundResults(server, first, second);
 
                 click(second, "연결 해제");
                 expectLabel(second, "연결을 해제했어요.");
@@ -82,7 +83,7 @@ public class LobbyWindowTests {
                 expectLabel(first, "상대 · 접속 대기");
                 expectLabel(first, "나 · 팩맨 · 준비 전");
                 waitFor(() -> enabled(first, "준비"), "퇴장 후 다시 준비 가능");
-                System.out.println("PASS / 두 창에서 대기실, 이동, 먹이, 목숨, 파워 및 재배치·복귀 표시");
+                System.out.println("PASS / 두 창에서 대기실, 이동, 먹이, 목숨, 파워, 재배치·복귀 및 세 가지 종료 결과");
             } finally {
                 SwingUtilities.invokeAndWait(() -> {
                     for (ConnectionWindow window : windows) {
@@ -160,6 +161,49 @@ public class LobbyWindowTests {
                 && NetworkGameplayTests.pixel(boards[1], centerX, ghostY) == colors[1], "only Ghost sees its distant return state");
         waitFor(() -> bothHide(first, second, "유령 복귀 대기 중"), "both clients clear the return notice");
         waitFor(() -> label(first, "파워 · 없음") != null && label(second, "파워 · 없음") == null, "hidden Pacman data remains absent after power expires");
+    }
+
+    private static void checkRoundResults(PacmanServer server, ConnectionWindow first, ConnectionWindow second)
+            throws Exception {
+        String[] reasons = {"ALL_PELLETS", "NO_LIVES", "TIMEOUT"};
+        String[] labels = {"일반 먹이 수집 완료", "팩맨 목숨 소진", "시간 초과"};
+        for (int i = 0; i < reasons.length; i++) {
+            long round = i + 1;
+            String firstResult = i < 2 ? "승리" : "패배";
+            String secondResult = i < 2 ? "패배" : "승리";
+            String reasonLabel = "종료 사유 · " + labels[i];
+            JComponent[] boards = new JComponent[2];
+            KeyStroke up = KeyStroke.getKeyStroke("UP");
+            SwingUtilities.invokeAndWait(() -> {
+                boards[0] = NetworkGameplayTests.findBinding(first.getContentPane(), up);
+                boards[1] = NetworkGameplayTests.findBinding(second.getContentPane(), up);
+                check(boards[0] != null && boards[1] != null, "두 게임 화면이 열림");
+            });
+
+            GameUiScenario.finishRound(server, reasons[i]);
+            waitFor(() -> bothShow(first, second, reasonLabel), "양쪽에 동일한 종료 사유 표시");
+            SwingUtilities.invokeAndWait(() -> {
+                check(label(first, firstResult) != null && label(second, secondResult) != null, "역할별 승리와 패배");
+                check(NetworkGameplayTests.findBinding(first.getContentPane(), up) == null
+                        && NetworkGameplayTests.findBinding(second.getContentPane(), up) == null, "결과 화면에서 방향키 비활성화");
+                String repeated = "{\"type\":\"ROUND_RESULT\",\"roundId\":" + round
+                        + ",\"winner\":\"GHOST\",\"reason\":\"DUPLICATE\"}";
+                for (JComponent board : boards) {
+                    LobbyPanel lobby = (LobbyPanel) SwingUtilities.getAncestorOfClass(LobbyPanel.class, board);
+                    lobby.receive(ServerJson.parse(repeated));
+                }
+                check(bothShow(first, second, reasonLabel)
+                        && label(first, firstResult) != null && label(second, secondResult) != null, "중복 결과가 화면을 바꾸지 않음");
+            });
+
+            if (i < reasons.length - 1) {
+                waitFor(() -> enabled(first, "준비") && enabled(second, "준비"), "서버 대기 상태에서 결과 화면 닫기");
+                click(first, "준비");
+                click(second, "준비");
+                waitFor(() -> bothShow(first, second, (round + 1) + "라운드 게임 시작"), "다음 라운드 시작");
+            }
+        }
+        System.out.println("PASS / 두 Swing 창에서 먹이 완료·목숨 소진·시간 초과, 승패, 입력 차단, 중복 결과");
     }
 
     private static boolean bothShow(ConnectionWindow first, ConnectionWindow second, String text) {

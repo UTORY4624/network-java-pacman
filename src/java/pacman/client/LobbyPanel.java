@@ -15,6 +15,7 @@ final class LobbyPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final String LOBBY = "LOBBY";
     private static final String PLAYING = "PLAYING";
+    private static final String RESULT = "RESULT";
 
     private final CardLayout cards = new CardLayout();
     private final JPanel screens = new JPanel(cards);
@@ -24,6 +25,9 @@ final class LobbyPanel extends JPanel {
     private final JLabel gameTitle = new JLabel();
     private final JLabel gameRole = new JLabel();
     private final NetworkGamePanel board;
+    private final JPanel result = new JPanel(new BorderLayout());
+    private final JLabel resultTitle = new JLabel();
+    private final JLabel resultReason = new JLabel();
     private final JButton pacman = new JButton("팩맨 선택");
     private final JButton ghost = new JButton("유령 선택");
     private final JButton ready = new JButton("준비");
@@ -62,6 +66,13 @@ final class LobbyPanel extends JPanel {
         game.add(heading, BorderLayout.NORTH);
         game.add(board, BorderLayout.CENTER);
         screens.add(game, PLAYING);
+
+        JPanel resultLabels = new JPanel(new GridLayout(0, 1, 0, 8));
+        resultLabels.add(new JLabel("라운드 결과"));
+        resultLabels.add(resultTitle);
+        resultLabels.add(resultReason);
+        result.add(resultLabels, BorderLayout.NORTH);
+        screens.add(result, RESULT);
         add(screens, BorderLayout.CENTER);
 
         JPanel footer = new JPanel(new BorderLayout(0, 8));
@@ -93,7 +104,7 @@ final class LobbyPanel extends JPanel {
         } else if ("GAME_STATE".equals(type)) {
             board.receive(message);
         } else if ("ROUND_RESULT".equals(type)) {
-            board.finish(message.get("roundId"));
+            showResult(message);
         } else if ("PLAYER_LEFT".equals(type)) {
             board.clear();
             opponent.setText("상대 · 접속 대기");
@@ -152,6 +163,7 @@ final class LobbyPanel extends JPanel {
         if (!inLobby && "대기실 정보를 받는 중이에요.".equals(notice.getText())) {
             notice.setText("역할을 선택해 주세요.");
         }
+        if (result.isVisible()) notice.setText("다음 라운드를 준비해 주세요.");
         board.clear();
         inLobby = true;
         cards.show(screens, LOBBY);
@@ -169,6 +181,25 @@ final class LobbyPanel extends JPanel {
         gameRole.setText("내 역할 · " + roleLabel(role));
         notice.setText("서버에서 게임 시작을 알렸어요.");
         cards.show(screens, PLAYING);
+    }
+
+    private void showResult(Map<String, Object> message) {
+        // 현재 라운드만 한 번 종료하고, 뒤늦은 상태나 입력을 받지 않게 한다.
+        if (!board.finish(message.get("roundId"))) return;
+        Object winner = message.get("winner");
+        if (role == null || (!"PACMAN".equals(winner) && !"GHOST".equals(winner))) return;
+
+        resultTitle.setText(role.equals(winner) ? "승리" : "패배");
+        resultReason.setText("종료 사유 · " + resultReasonLabel(message.get("reason")));
+        notice.setText("라운드가 종료됐어요.");
+        cards.show(screens, RESULT);
+    }
+
+    private static String resultReasonLabel(Object reason) {
+        if ("ALL_PELLETS".equals(reason)) return "일반 먹이 수집 완료";
+        if ("NO_LIVES".equals(reason)) return "팩맨 목숨 소진";
+        if ("TIMEOUT".equals(reason)) return "시간 초과";
+        return "알 수 없음";
     }
 
     private void updateButtons() {
