@@ -197,13 +197,67 @@ public class LobbyWindowTests {
             });
 
             if (i < reasons.length - 1) {
-                waitFor(() -> enabled(first, "준비") && enabled(second, "준비"), "서버 대기 상태에서 결과 화면 닫기");
-                click(first, "준비");
-                click(second, "준비");
-                waitFor(() -> bothShow(first, second, (round + 1) + "라운드 게임 시작"), "다음 라운드 시작");
+                checkRematch(first, second, round + 1, boards);
             }
         }
         System.out.println("PASS / 두 Swing 창에서 먹이 완료·목숨 소진·시간 초과, 승패, 입력 차단, 중복 결과");
+    }
+
+    private static void checkRematch(ConnectionWindow first, ConnectionWindow second, long round,
+            JComponent[] boards) throws Exception {
+        String firstRole = round % 2 == 0 ? "유령" : "팩맨";
+        String secondRole = round % 2 == 0 ? "팩맨" : "유령";
+        waitFor(() -> bothShow(first, second, "재대결 대기실")
+                && enabled(first, "재대결 준비") && enabled(second, "재대결 준비"), "재대결 대기실 전환");
+        expectLabel(first, "나 · " + firstRole + " · 준비 전");
+        expectLabel(first, "상대 · " + secondRole + " · 준비 전");
+        expectLabel(second, "나 · " + secondRole + " · 준비 전");
+        expectLabel(second, "상대 · " + firstRole + " · 준비 전");
+
+        SwingUtilities.invokeAndWait(() -> {
+            JButton ready = button(first, "재대결 준비");
+            check(ready.getActionListeners().length == 1, "재대결 준비 이벤트 한 번 등록");
+            ready.doClick(0);
+            ready.doClick(0);
+            check(!ready.isEnabled(), "응답 전 중복 준비 클릭 차단");
+        });
+        expectLabel(first, "나 · " + firstRole + " · 준비 완료");
+        expectLabel(second, "상대 · " + firstRole + " · 준비 완료");
+        SwingUtilities.invokeAndWait(() -> {
+            check(bothShow(first, second, "재대결 대기실"), "한 명만 준비하면 두 창 모두 대기");
+            check(!button(first, "재대결 준비").isEnabled(), "준비 완료 후 클릭 차단");
+        });
+
+        click(second, "재대결 준비");
+        waitFor(() -> bothShow(first, second, round + "라운드 게임 시작"), "서버가 안내한 다음 라운드 시작");
+        expectLabel(first, "내 역할 · " + firstRole);
+        expectLabel(second, "내 역할 · " + secondRole);
+        ConnectionWindow pacman = round % 2 == 0 ? second : first;
+        waitFor(() -> label(pacman, "팩맨 목숨 · 2") != null
+                && bothShow(first, second, "남은 시간 · 03:00"), "목숨과 시간 초기화");
+        SwingUtilities.invokeAndWait(() -> {
+            KeyStroke up = KeyStroke.getKeyStroke("UP");
+            check(NetworkGameplayTests.findBinding(first.getContentPane(), up) == boards[0]
+                    && NetworkGameplayTests.findBinding(second.getContentPane(), up) == boards[1],
+                    "기존 게임 보드와 방향키 바인딩 재사용");
+            for (JComponent board : boards) {
+                board.setSize(board.getPreferredSize());
+                check(board.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).size() == 4
+                        && board.getActionMap().size() == 4, "방향키별 입력 이벤트 한 번 등록");
+            }
+            int x = 26 * 8 + 16;
+            int firstY = (round % 2 == 0 ? 21 : 45) * 8 + 16;
+            int secondY = (round % 2 == 0 ? 45 : 21) * 8 + 16;
+            check((NetworkGameplayTests.pixel(boards[0], x, firstY) & 0x00ff0000) > 0x00d00000
+                    && (NetworkGameplayTests.pixel(boards[1], x, secondY) & 0x00ff0000) > 0x00d00000,
+                    "양쪽 캐릭터를 교대된 시작 위치에 표시");
+            int pelletX = 24 * 8 + 10, pelletY = 46 * 8 + 10;
+            int pelletColor = NetworkGameplayTests.pixel(boards[0], pelletX, pelletY);
+            check(pelletColor != boards[0].getBackground().getRGB()
+                    && matchesBoth(boards, pelletX, pelletY, pelletColor), "양쪽 먹이 초기화");
+            check(bothHide(first, second, "라운드 결과"), "이전 결과 화면 숨김");
+        });
+        System.out.println("PASS / " + round + "라운드 재대결: 역할 교대, 양측 준비, 이벤트, 위치·먹이·목숨·시간 초기화");
     }
 
     private static boolean bothShow(ConnectionWindow first, ConnectionWindow second, String text) {
