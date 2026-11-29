@@ -19,6 +19,7 @@ final class LobbyPanel extends JPanel {
 
     private final CardLayout cards = new CardLayout();
     private final JPanel screens = new JPanel(cards);
+    private final JLabel lobbyTitle = new JLabel("역할 선택과 준비");
     private final JLabel self = new JLabel("나 · 역할 미선택");
     private final JLabel opponent = new JLabel("상대 · 접속 대기");
     private final JLabel notice = new JLabel("대기실 정보를 받는 중이에요.");
@@ -37,6 +38,7 @@ final class LobbyPanel extends JPanel {
     private String pendingRole;
     private boolean readyPending;
     private boolean inLobby;
+    private boolean rematch;
     private boolean supportsReady;
 
     LobbyPanel(long playerId, Consumer<String> send, Runnable disconnect) {
@@ -46,7 +48,7 @@ final class LobbyPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
 
         JPanel lobby = new JPanel(new GridLayout(0, 1, 0, 8));
-        lobby.add(new JLabel("역할 선택과 준비"));
+        lobby.add(lobbyTitle);
         lobby.add(self);
         lobby.add(opponent);
         JPanel actions = new JPanel(new GridLayout(1, 0, 8, 0));
@@ -107,6 +109,7 @@ final class LobbyPanel extends JPanel {
             showResult(message);
         } else if ("PLAYER_LEFT".equals(type)) {
             board.clear();
+            rematch = false;
             opponent.setText("상대 · 접속 대기");
             notice.setText("상대가 연결을 종료했어요.");
             readyConfirmed = false;
@@ -163,7 +166,12 @@ final class LobbyPanel extends JPanel {
         if (!inLobby && "대기실 정보를 받는 중이에요.".equals(notice.getText())) {
             notice.setText("역할을 선택해 주세요.");
         }
-        if (result.isVisible()) notice.setText("다음 라운드를 준비해 주세요.");
+        if (result.isVisible()) {
+            rematch = true;
+            resultTitle.setText("");
+            resultReason.setText("");
+            notice.setText("역할이 교대됐어요. 재대결을 준비해 주세요.");
+        }
         board.clear();
         inLobby = true;
         cards.show(screens, LOBBY);
@@ -173,6 +181,7 @@ final class LobbyPanel extends JPanel {
     private void startGame(Map<String, Object> message) {
         if (!(message.get("roundId") instanceof Long)) return;
         board.start((Long) message.get("roundId"));
+        rematch = false;
         inLobby = false;
         pendingRole = null;
         readyPending = false;
@@ -203,10 +212,12 @@ final class LobbyPanel extends JPanel {
     }
 
     private void updateButtons() {
-        boolean canChoose = inLobby && pendingRole == null && !readyPending;
-        pacman.setEnabled(canChoose && !"PACMAN".equals(role));
-        ghost.setEnabled(canChoose && !"GHOST".equals(role));
-        ready.setEnabled(canChoose && supportsReady && role != null && !readyConfirmed);
+        lobbyTitle.setText(rematch ? "재대결 대기실" : "역할 선택과 준비");
+        ready.setText(rematch ? "재대결 준비" : "준비");
+        boolean canAct = inLobby && pendingRole == null && !readyPending;
+        pacman.setEnabled(canAct && !rematch && !"PACMAN".equals(role));
+        ghost.setEnabled(canAct && !rematch && !"GHOST".equals(role));
+        ready.setEnabled(canAct && supportsReady && role != null && !readyConfirmed);
     }
 
     private static String roleOf(Map<?, ?> player) {
