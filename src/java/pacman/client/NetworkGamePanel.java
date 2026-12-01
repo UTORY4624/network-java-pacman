@@ -81,11 +81,11 @@ final class NetworkGamePanel extends JPanel {
         repaint();
     }
 
-    void finish(Object id) {
-        if (roundId != null && roundId.equals(id)) {
-            roundId = null;
-            canMove = false;
-        }
+    boolean finish(Object id) {
+        if (roundId == null || !roundId.equals(id)) return false;
+        roundId = null;
+        canMove = false;
+        return true;
     }
 
     void receive(Map<String, Object> message) {

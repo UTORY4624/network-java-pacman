@@ -15,15 +15,20 @@ final class LobbyPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final String LOBBY = "LOBBY";
     private static final String PLAYING = "PLAYING";
+    private static final String RESULT = "RESULT";
 
     private final CardLayout cards = new CardLayout();
     private final JPanel screens = new JPanel(cards);
+    private final JLabel lobbyTitle = new JLabel("역할 선택과 준비");
     private final JLabel self = new JLabel("나 · 역할 미선택");
     private final JLabel opponent = new JLabel("상대 · 접속 대기");
     private final JLabel notice = new JLabel("대기실 정보를 받는 중이에요.");
     private final JLabel gameTitle = new JLabel();
     private final JLabel gameRole = new JLabel();
     private final NetworkGamePanel board;
+    private final JPanel result = new JPanel(new BorderLayout());
+    private final JLabel resultTitle = new JLabel();
+    private final JLabel resultReason = new JLabel();
     private final JButton pacman = new JButton("팩맨 선택");
     private final JButton ghost = new JButton("유령 선택");
     private final JButton ready = new JButton("준비");
@@ -33,6 +38,7 @@ final class LobbyPanel extends JPanel {
     private String pendingRole;
     private boolean readyPending;
     private boolean inLobby;
+    private boolean rematch;
     private boolean supportsReady;
 
     LobbyPanel(long playerId, Consumer<String> send, Runnable disconnect) {
@@ -45,7 +51,9 @@ final class LobbyPanel extends JPanel {
         JPanel lobby = ArcadeTheme.plain(new BorderLayout(0, 20));
         JPanel headingCopy = ArcadeTheme.plain(new BorderLayout(0, 18));
         headingCopy.add(ArcadeTheme.hero(true), BorderLayout.NORTH);
-        headingCopy.add(ArcadeTheme.label("역할 선택과 준비", 18, ArcadeTheme.TEXT), BorderLayout.SOUTH);
+        lobbyTitle.setFont(new java.awt.Font(java.awt.Font.DIALOG, java.awt.Font.BOLD, 18));
+        lobbyTitle.setForeground(ArcadeTheme.TEXT);
+        headingCopy.add(lobbyTitle, BorderLayout.SOUTH);
         lobby.add(headingCopy, BorderLayout.NORTH);
         JPanel choices = ArcadeTheme.plain(new GridLayout(1, 2, 18, 0));
         choices.add(ArcadeTheme.roleCard(pacman, false));
@@ -71,8 +79,16 @@ final class LobbyPanel extends JPanel {
         game.add(heading, BorderLayout.NORTH);
         game.add(board, BorderLayout.CENTER);
         screens.add(game, PLAYING);
+
+        JPanel resultLabels = new JPanel(new GridLayout(0, 1, 0, 8));
+        resultLabels.add(new JLabel("라운드 결과"));
+        resultLabels.add(resultTitle);
+        resultLabels.add(resultReason);
+        result.add(resultLabels, BorderLayout.NORTH);
+        screens.add(result, RESULT);
         screens.setOpaque(false);
         ArcadeTheme.style(game);
+        ArcadeTheme.style(result);
         gameTitle.setFont(new java.awt.Font(java.awt.Font.DIALOG, java.awt.Font.BOLD, 22));
         gameTitle.setForeground(ArcadeTheme.YELLOW);
         add(screens, BorderLayout.CENTER);
@@ -109,9 +125,10 @@ final class LobbyPanel extends JPanel {
         } else if ("GAME_STATE".equals(type)) {
             board.receive(message);
         } else if ("ROUND_RESULT".equals(type)) {
-            board.finish(message.get("roundId"));
+            showResult(message);
         } else if ("PLAYER_LEFT".equals(type)) {
             board.clear();
+            rematch = false;
             opponent.setText("상대 · 접속 대기");
             notice.setText("상대가 연결을 종료했어요.");
             readyConfirmed = false;
@@ -168,6 +185,12 @@ final class LobbyPanel extends JPanel {
         if (!inLobby && "대기실 정보를 받는 중이에요.".equals(notice.getText())) {
             notice.setText("역할을 선택해 주세요.");
         }
+        if (result.isVisible()) {
+            rematch = true;
+            resultTitle.setText("");
+            resultReason.setText("");
+            notice.setText("역할이 교대됐어요. 재대결을 준비해 주세요.");
+        }
         board.clear();
         inLobby = true;
         cards.show(screens, LOBBY);
@@ -177,6 +200,7 @@ final class LobbyPanel extends JPanel {
     private void startGame(Map<String, Object> message) {
         if (!(message.get("roundId") instanceof Long)) return;
         board.start((Long) message.get("roundId"));
+        rematch = false;
         inLobby = false;
         pendingRole = null;
         readyPending = false;
@@ -187,15 +211,36 @@ final class LobbyPanel extends JPanel {
         cards.show(screens, PLAYING);
     }
 
+    private void showResult(Map<String, Object> message) {
+        // 현재 라운드만 한 번 종료하고, 뒤늦은 상태나 입력을 받지 않게 한다.
+        if (!board.finish(message.get("roundId"))) return;
+        Object winner = message.get("winner");
+        if (role == null || (!"PACMAN".equals(winner) && !"GHOST".equals(winner))) return;
+
+        resultTitle.setText(role.equals(winner) ? "승리" : "패배");
+        resultReason.setText("종료 사유 · " + resultReasonLabel(message.get("reason")));
+        notice.setText("라운드가 종료됐어요.");
+        cards.show(screens, RESULT);
+    }
+
+    private static String resultReasonLabel(Object reason) {
+        if ("ALL_PELLETS".equals(reason)) return "일반 먹이 수집 완료";
+        if ("NO_LIVES".equals(reason)) return "팩맨 목숨 소진";
+        if ("TIMEOUT".equals(reason)) return "시간 초과";
+        return "알 수 없음";
+    }
+
     private void updateButtons() {
+        lobbyTitle.setText(rematch ? "재대결 대기실" : "역할 선택과 준비");
+        ready.setText(rematch ? "재대결 준비" : "준비");
         pacman.putClientProperty("chosen", "PACMAN".equals(role));
         ghost.putClientProperty("chosen", "GHOST".equals(role));
         pacman.repaint();
         ghost.repaint();
-        boolean canChoose = inLobby && pendingRole == null && !readyPending;
-        pacman.setEnabled(canChoose && !"PACMAN".equals(role));
-        ghost.setEnabled(canChoose && !"GHOST".equals(role));
-        ready.setEnabled(canChoose && supportsReady && role != null && !readyConfirmed);
+        boolean canAct = inLobby && pendingRole == null && !readyPending;
+        pacman.setEnabled(canAct && !rematch && !"PACMAN".equals(role));
+        ghost.setEnabled(canAct && !rematch && !"GHOST".equals(role));
+        ready.setEnabled(canAct && supportsReady && role != null && !readyConfirmed);
     }
 
     private static String roleOf(Map<?, ?> player) {
