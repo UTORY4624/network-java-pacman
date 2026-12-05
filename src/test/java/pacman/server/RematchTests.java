@@ -99,7 +99,7 @@ public class RematchTests {
                             && next.pacman.movementCredit == 0 && next.ghost.movementCredit == 0,
                             "이전 입력·대기·이동 적립 제거");
                     check("ACTIVE".equals(next.pacman.status) && "ACTIVE".equals(next.ghost.status)
-                            && count(next.pellets) == 240 && count(next.powerItems) == 4, "상태·먹이·아이템 복원");
+                            && count(next.pellets) == 180 && count(next.powerItems) == 4, "상태·먹이·아이템 복원");
                     check(next.snapshot(next.pacman.id).get("opponent") == null, "초기 탐지 상태 복원");
                 }
             }

@@ -6,6 +6,14 @@ public final class GameUiScenario {
     private GameUiScenario() {
     }
 
+    public static void clearPowerItems(PacmanServer server) {
+        synchronized (server) {
+            GameState game = server.getGameState();
+            for (boolean[] row : game.powerItems) Arrays.fill(row, false);
+            game.powerRemainingMs = 0;
+        }
+    }
+
     public static void placePlayersInContact(PacmanServer server) {
         synchronized (server) {
             GameState game = server.getGameState();
@@ -21,7 +29,9 @@ public final class GameUiScenario {
     public static void placePacmanByPowerItem(PacmanServer server) {
         synchronized (server) {
             GameState game = server.getGameState();
-            // The next server tick collects the original map's power item at (2,6).
+            // Fix this item's position for the UI scenario; production placement is random.
+            game.powerItems[6][2] = true;
+            game.pacman.requestedDirection = null;
             game.pacman.x = 1;
             game.pacman.y = 5;
         }

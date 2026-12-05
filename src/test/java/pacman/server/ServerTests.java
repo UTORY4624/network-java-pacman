@@ -100,9 +100,9 @@ public class ServerTests {
             }
             String moved = first.await("\"self\":{\"id\":1,\"role\":\"PACMAN\",\"x\":1,\"y\":1");
             check(!moved.contains("[2,2]"), "실제 TCP 이동 후 먹이 제거 전송");
-            String otherView = second.await("\"pellets\":[[6,2]");
-            check(!otherView.contains("[2,2]") && otherView.contains("\"opponent\":null"),
-                    "범위 밖 상대 위치는 숨기고 먹이 변화는 전송");
+            String otherView = second.await("\"pellets\":[[2,2]");
+            check(otherView.contains("[2,2]") && otherView.contains("\"opponent\":null"),
+                    "범위 밖 상대 위치와 먹이 변화는 숨김");
             synchronized (server) {
                 server.getGameState().pacman.requestedDirection = null;
                 server.getGameState().ghost.requestedDirection = null;
