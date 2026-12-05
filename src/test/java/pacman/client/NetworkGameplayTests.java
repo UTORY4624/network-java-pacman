@@ -46,15 +46,32 @@ public class NetworkGameplayTests {
         update.invoke(motion, c, 150000000L);
         check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.0) < .001,
                 "next target starts from the displayed position");
-        check(Math.abs((Double) x.invoke(motion, 250000000L) - 64.0) < .001,
+        check(Math.abs((Double) x.invoke(motion, 300000000L) - 64.0) < .001,
                 "animation ends at the server position without extrapolation");
-        update.invoke(motion, null, 260000000L);
-        update.invoke(motion, a, 270000000L);
-        check((Double) x.invoke(motion, 270000000L) == 48.0,
+        update.invoke(motion, null, 310000000L);
+        update.invoke(motion, a, 320000000L);
+        check((Double) x.invoke(motion, 320000000L) == 48.0,
                 "newly visible player does not interpolate from stale coordinates");
         Object waiting = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 7, "RESPAWNING", "")));
-        update.invoke(motion, waiting, 280000000L);
-        check((Double) x.invoke(motion, 280000000L) == 56.0, "respawn snaps immediately");
+        update.invoke(motion, waiting, 330000000L);
+        check((Double) x.invoke(motion, 330000000L) == 56.0, "respawn snaps immediately");
+        Object ghostA = from.invoke(null, ServerJson.parse(player(2, "GHOST", 6, "ACTIVE", "")));
+        Object ghostB = from.invoke(null, ServerJson.parse(player(2, "GHOST", 8, "ACTIVE", "")));
+        Object ghostTurn = from.invoke(null, ServerJson.parse(
+                player(2, "GHOST", 8, "ACTIVE", "").replace("\"y\":6", "\"y\":7")));
+        java.lang.reflect.Method y = motionType.getDeclaredMethod("y", long.class);
+        y.setAccessible(true);
+        motion = constructor.newInstance();
+        update.invoke(motion, ghostA, 0L);
+        update.invoke(motion, ghostB, 100000000L);
+        check((Double) x.invoke(motion, 100000000L) == 48.0, "two-cell Ghost update does not snap");
+        check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.6) < .001, "Ghost keeps 92px/sec render speed");
+        update.invoke(motion, ghostTurn, 200000000L);
+        check(Math.abs((Double) x.invoke(motion, 250000000L) - 61.8) < .001
+                && (Double) y.invoke(motion, 250000000L) == 48.0, "finish old segment before turning");
+        check((Double) x.invoke(motion, 300000000L) == 64.0
+                && Math.abs((Double) y.invoke(motion, 300000000L) - 50.4) < .001, "turn follows the corner without diagonal jump");
+
     }
 
     private static void checkGameStatus() {

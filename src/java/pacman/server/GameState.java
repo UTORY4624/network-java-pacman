@@ -29,6 +29,7 @@ final class GameState {
 
     GameState(GameMap map, int roundId, long pacmanId, long ghostId) {
         this(map, roundId, pacmanId, ghostId, 4);
+        reducePellets();
         randomizePowerItems();
     }
 
@@ -171,6 +172,15 @@ final class GameState {
             if (map.isWall(xx, yy) || (player == pacman && map.isGhostDoor(xx, yy))) return false;
         }
         return true;
+    }
+
+    private void reducePellets() {
+        // Keep the distribution stable across rounds; remove every fourth original pellet.
+        int index = 0;
+        for (int y = 0; y < map.height; y++) for (int x = 0; x < map.width; x++) {
+            if (pellets[y][x] && ++index % 4 == 0) pellets[y][x] = false;
+            ghostPellets[y][x] = pellets[y][x];
+        }
     }
 
     private void randomizePowerItems() {

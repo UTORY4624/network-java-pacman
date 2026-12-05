@@ -23,7 +23,7 @@ public class GameStateTests {
         check(first.lives == 2 && first.remainingMs == 180000
                 && first.powerRemainingMs == 0, "목숨과 시간 초기화");
         check("PLAYING".equals(first.phase) && first.sequence == 0, "새 라운드 상태");
-        check(count(first.pellets) == 240 && count(first.powerItems) == 4, "먹이 개수");
+        check(count(first.pellets) == 180 && count(first.powerItems) == 4, "먹이 개수");
         check(first.pacman.requestedDirection == null && first.ghost.requestedDirection == null,
                 "새 판에 이동 입력 없음");
 
@@ -44,13 +44,14 @@ public class GameStateTests {
                 && "ACTIVE".equals(next.ghost.status), "위치와 입력 및 대기 초기화");
         check(next.lives == 2 && next.remainingMs == 180000 && next.powerRemainingMs == 0,
                 "새 판 목숨과 효과 시간 초기화");
-        check(count(next.pellets) == 240 && count(next.powerItems) == 4
-                && count(first.pellets) == 239 && count(first.powerItems) == 0, "라운드별 먹이 배열 분리");
+        check(count(next.pellets) == 180 && count(next.powerItems) == 4
+                && count(first.pellets) == 179 && count(first.powerItems) == 0, "라운드별 먹이 배열 분리");
         check(map.tileAt(2, 2) == '.' && map.tileAt(2, 6) == 'o', "원본 맵 보존");
         checkHiddenFood();
         checkBufferedTurn();
         for (int trial = 0; trial < 20; trial++) {
             GameState random = new GameState(map, trial + 1, 7, 3);
+            check(count(random.pellets) == 180, "매 라운드 일반 먹이 25% 감소");
             check(count(random.powerItems) == 4, "무작위 파워 개수 유지");
             for (int y = 0; y < map.height; y++) for (int x = 0; x < map.width; x++) {
                 if (!random.powerItems[y][x]) continue;

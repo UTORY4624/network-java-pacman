@@ -184,29 +184,56 @@ final class NetworkGamePanel extends JPanel {
     // Duplicate snapshots must not restart an in-flight animation.
     private static final class Motion {
         private Player target;
-        private double fromX, fromY;
-        private long started;
-        void clear() { target = null; }
-        double fraction(long now) { return Math.min(1, Math.max(0, (now - started) / 100000000.0)); }
-        double x(long now) { return target == null ? 0 : fromX + (target.x - fromX) * fraction(now); }
-        double y(long now) { return target == null ? 0 : fromY + (target.y - fromY) * fraction(now); }
+        private double shownX, shownY;
+        private long lastTime;
+        private final java.util.ArrayDeque<Point> route = new java.util.ArrayDeque<>();
+        void clear() { target = null; route.clear(); }
+        double x(long now) { advance(now); return shownX; }
+        double y(long now) { advance(now); return shownY; }
+
+        private void advance(long now) {
+            if (target == null) return;
+            double budget = Math.max(0, now - lastTime) / 1000000000.0
+                    * (GHOST.equals(target.color) ? 92.0 : 80.0);
+            lastTime = Math.max(lastTime, now);
+            while (!route.isEmpty()) {
+                Point p = route.peek();
+                double dx = p.x - shownX, dy = p.y - shownY;
+                double distance = Math.abs(dx) + Math.abs(dy);
+                if (distance <= budget) {
+                    shownX = p.x; shownY = p.y;
+                    budget -= distance;
+                    route.remove();
+                } else {
+                    if (distance > 0) {
+                        shownX += dx / distance * budget;
+                        shownY += dy / distance * budget;
+                    }
+                    break;
+                }
+            }
+        }
+
         void update(Player next, long now) {
             if (next == null) { clear(); return; }
-            if (target != null && next.x == target.x && next.y == target.y
-                    && "ACTIVE".equals(next.status) && "ACTIVE".equals(target.status)) {
-                target = next;
-                return;
+            advance(now);
+            boolean active = target != null && "ACTIVE".equals(next.status)
+                    && "ACTIVE".equals(target.status);
+            int dx = target == null ? 0 : next.x - target.x;
+            int dy = target == null ? 0 : next.y - target.y;
+            if (active && dx == 0 && dy == 0) { target = next; return; }
+            // Two cells can arrive in a 100ms snapshot at the Ghost's 11.5 cells/sec.
+            // Preserve prior corner waypoints; never interpolate an unknown diagonal.
+            boolean continuous = active && (dx == 0 || dy == 0)
+                    && Math.abs(dx) + Math.abs(dy) <= 2 * TILE_SIZE;
+            if (continuous && route.size() < 4) {
+                route.add(new Point(next.x, next.y));
+            } else {
+                route.clear();
+                shownX = next.x; shownY = next.y;
             }
-            double oldX = x(now), oldY = y(now);
-            boolean adjacent = target != null && "ACTIVE".equals(next.status)
-                    && "ACTIVE".equals(target.status)
-                    && Math.abs(next.x - target.x) + Math.abs(next.y - target.y) == TILE_SIZE;
-            // A pending turn must not produce a diagonal shortcut through a wall.
-            boolean straight = next.x == oldX || next.y == oldY;
-            fromX = adjacent && straight ? oldX : next.x;
-            fromY = adjacent && straight ? oldY : next.y;
             target = next;
-            started = now;
+            lastTime = now;
         }
     }
 

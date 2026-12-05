@@ -33,7 +33,9 @@ public class ConnectionWindowTests {
             SwingUtilities.invokeAndWait(() -> {
                 window = new ConnectionWindow();
                 fields = find(window, JTextField.class);
-                button = find(window, JButton.class).get(0);
+                button = find(window, JButton.class).stream()
+                        .filter(b -> "접속하기".equals(b.getText())).findFirst().get();
+                checkLayout();
                 fields.get(1).setText("invalid");
                 button.doClick();
             });
@@ -87,6 +89,37 @@ public class ConnectionWindowTests {
             if (window != null) SwingUtilities.invokeAndWait(window::dispose);
             serverThread.join(3000);
         }
+    }
+
+    private static void layoutTree(Container c) {
+        c.doLayout();
+        for (Component child : c.getComponents()) if (child instanceof Container) layoutTree((Container) child);
+    }
+
+    private static void checkLayout() {
+        java.awt.Dimension original = window.getSize();
+        javax.swing.JScrollPane scroll = find(window, javax.swing.JScrollPane.class).get(0);
+        for (int fontSize : new int[] {14, 22}) {
+            for (JTextField field : fields) field.setFont(field.getFont().deriveFont((float) fontSize));
+            for (int[] size : new int[][] {{720, 650}, {640, 480}, {480, 400}}) {
+                window.setSize(size[0], size[1]);
+                window.validate();
+                layoutTree(window);
+                for (javax.swing.JComponent field : new javax.swing.JComponent[] {fields.get(0), fields.get(1), button}) {
+                    if (field.getHeight() < field.getPreferredSize().height)
+                        throw new AssertionError("접속 입력/버튼 높이가 잘림: " + field.getClass());
+                    java.awt.Rectangle bounds = SwingUtilities.convertRectangle(field.getParent(),
+                            field.getBounds(), scroll.getViewport().getView());
+                    ((javax.swing.JComponent) scroll.getViewport().getView()).scrollRectToVisible(bounds);
+                    if (!scroll.getViewport().getViewRect().contains(bounds))
+                        throw new AssertionError("작은 창에서도 입력/버튼 전체로 스크롤 가능해야 함");
+                }
+            }
+        }
+        for (JTextField field : fields) field.setFont(field.getFont().deriveFont(14f));
+        window.setSize(original);
+        window.validate();
+        layoutTree(window);
     }
 
     private static void waitFor(String expected) throws Exception {

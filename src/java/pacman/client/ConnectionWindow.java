@@ -34,10 +34,9 @@ public class ConnectionWindow extends JFrame {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(true);
 
-        JPanel panel = ArcadeTheme.backdrop(new BorderLayout(0, 30));
-        panel.setBorder(BorderFactory.createEmptyBorder(36, 40, 30, 40));
-        panel.setPreferredSize(new java.awt.Dimension(720, 620));
-        panel.add(ArcadeTheme.hero(false), BorderLayout.NORTH);
+        JPanel panel = ArcadeTheme.backdrop(new BorderLayout(0, 18));
+        panel.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        panel.add(ArcadeTheme.hero(true), BorderLayout.NORTH);
 
         JPanel center = ArcadeTheme.plain(new BorderLayout(0, 18));
         JPanel fields = new JPanel(new GridBagLayout());
@@ -77,7 +76,12 @@ public class ConnectionWindow extends JFrame {
         footer.add(statusLabel);
         footer.add(ArcadeTheme.label("2 PLAYERS    /    180 SECONDS    /    ONE WINNER", 11, ArcadeTheme.MUTED));
         panel.add(footer, BorderLayout.SOUTH);
-        screens.add(panel, "connect");
+        javax.swing.JScrollPane connectScroll = new javax.swing.JScrollPane(panel);
+        connectScroll.setBorder(BorderFactory.createEmptyBorder());
+        connectScroll.getVerticalScrollBar().setUnitIncrement(20);
+        connectScroll.setPreferredSize(new java.awt.Dimension(720,
+                Math.min(760, panel.getPreferredSize().height + 8)));
+        screens.add(connectScroll, "connect");
         setContentPane(screens);
         getRootPane().setDefaultButton(connectButton);
 
