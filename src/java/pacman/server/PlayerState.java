@@ -8,7 +8,7 @@ final class PlayerState {
     int x;
     int y;
     String direction = "LEFT";
-    // 입력 전에는 정지. 4000 단위마다 한 칸 이동 (팩맨 20/ms, 유령 23/ms).
+    // 입력 전에는 정지. 4000 단위마다 한 칸 이동 (팩맨 40/ms, 유령 46/ms).
     String requestedDirection;
     int movementCredit;
     String status = "ACTIVE";

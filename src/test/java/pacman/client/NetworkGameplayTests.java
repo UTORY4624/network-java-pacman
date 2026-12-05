@@ -44,8 +44,8 @@ public class NetworkGameplayTests {
         for (int i = 0; i < clients.length; i++) {
             check(hasLabel(clients[i], "남은 시간 · 03:00") && hasLabel(clients[i], "팩맨 목숨 · 2"),
                     "both clients show the initial server time and lives");
-            check(pixel(boards[i], pelletX, pelletY) != emptyPellet && pixel(boards[i], powerX, powerY) != emptyPower,
-                    "both clients show the food from the server");
+            check(pixel(boards[i], pelletX, pelletY) != emptyPellet && pixel(boards[i], powerX, powerY) == emptyPower,
+                    "pellets are visible and power items stay hidden");
         }
 
         String poweredPacman = player(1, "PACMAN", 6, "ACTIVE", ",\"lives\":2,\"powerRemainingMs\":4100");

@@ -38,6 +38,10 @@ final class NetworkGamePanel extends JPanel {
     private Long roundId;
     private long sequence;
     private boolean canMove;
+    private Player previousSelf;
+    private Player previousOpponent;
+    private long receivedAt;
+    private final javax.swing.Timer animation = new javax.swing.Timer(16, event -> repaint());
     private Player self;
     private Player opponent;
     private List<Point> pellets = Collections.emptyList();
@@ -60,6 +64,16 @@ final class NetworkGamePanel extends JPanel {
         }
     }
 
+    @Override public void addNotify() {
+        super.addNotify();
+        animation.start();
+    }
+
+    @Override public void removeNotify() {
+        animation.stop();
+        super.removeNotify();
+    }
+
     JPanel statusPanel() {
         return status;
     }
@@ -73,6 +87,7 @@ final class NetworkGamePanel extends JPanel {
         roundId = null;
         sequence = 0;
         canMove = false;
+        previousSelf = previousOpponent = null;
         self = null;
         opponent = null;
         pellets = Collections.emptyList();
@@ -85,6 +100,7 @@ final class NetworkGamePanel extends JPanel {
         if (roundId == null || !roundId.equals(id)) return false;
         roundId = null;
         canMove = false;
+        previousSelf = previousOpponent = null;
         return true;
     }
 
@@ -101,6 +117,9 @@ final class NetworkGamePanel extends JPanel {
         if (nextSelf == null) return;
 
         sequence = (Long) receivedSequence;
+        previousSelf = self;
+        previousOpponent = opponent;
+        receivedAt = System.nanoTime();
         self = nextSelf;
         Object receivedOpponent = message.get("opponent");
         Map<?, ?> opponentData = receivedOpponent instanceof Map<?, ?> ? (Map<?, ?>) receivedOpponent : null;
@@ -145,10 +164,25 @@ final class NetworkGamePanel extends JPanel {
         }
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         drawFood(g, pellets, TILE_SIZE, 4, PELLET);
-        drawFood(g, powerItems, 0, 2 * TILE_SIZE, POWER_ITEM);
-        if (opponent != null) opponent.draw(g, false);
-        if (self != null) self.draw(g, true);
+
+        drawPlayer(g, opponent, previousOpponent, false);
+        drawPlayer(g, self, previousSelf, true);
         g.dispose();
+    }
+
+    private void drawPlayer(Graphics2D g, Player current, Player previous, boolean isSelf) {
+        if (current == null) return;
+        double progress = Math.min(1.0, Math.max(0.0, (System.nanoTime() - receivedAt) / 100000000.0));
+        // Interpolate only adjacent, straight, active movement. Never bridge a corner,
+        // teleport, respawn or a newly visible opponent.
+        boolean interpolate = isShowing() && previous != null
+                && "ACTIVE".equals(current.status) && "ACTIVE".equals(previous.status)
+                && Math.abs(current.x - previous.x) + Math.abs(current.y - previous.y) == TILE_SIZE;
+        Graphics2D p = (Graphics2D) g.create();
+        if (interpolate) p.translate((previous.x - current.x) * (1 - progress),
+                (previous.y - current.y) * (1 - progress));
+        current.draw(p, isSelf);
+        p.dispose();
     }
 
     private List<Point> foodPositions(Object value) {
@@ -191,6 +225,8 @@ final class NetworkGamePanel extends JPanel {
         private final int y;
         private final Color color;
         private final Object direction;
+        private Object status;
+        private boolean powered;
 
         private Player(int x, int y, Color color, Object direction) {
             this.x = x;
@@ -203,13 +239,23 @@ final class NetworkGamePanel extends JPanel {
             Object x = data.get("x"), y = data.get("y"), role = data.get("role");
             if (!(x instanceof Long) || !(y instanceof Long)) return null;
             if (!"PACMAN".equals(role) && !"GHOST".equals(role)) return null;
-            return new Player(((Long) x).intValue() * TILE_SIZE, ((Long) y).intValue() * TILE_SIZE,
+            Player player = new Player(((Long) x).intValue() * TILE_SIZE, ((Long) y).intValue() * TILE_SIZE,
                     "PACMAN".equals(role) ? PACMAN : GHOST, data.get("direction"));
+            player.status = data.get("status");
+            player.powered = "PACMAN".equals(role) && data.get("powerRemainingMs") instanceof Number
+                    && ((Number) data.get("powerRemainingMs")).longValue() > 0;
+            return player;
         }
 
         void draw(Graphics2D g, boolean isSelf) {
             g.setColor(color);
             g.fillOval(x + 2, y + 2, PLAYER_SIZE - 4, PLAYER_SIZE - 4);
+            if (powered) {
+                g.setColor(Color.getHSBColor((System.nanoTime() / 10000000L % 360) / 360f, .8f, 1f));
+                g.setStroke(new java.awt.BasicStroke(3f));
+                g.drawOval(x, y, PLAYER_SIZE, PLAYER_SIZE);
+                g.setStroke(new java.awt.BasicStroke(1f));
+            }
             if (isSelf) {
                 g.setColor(Color.WHITE);
                 g.drawOval(x + 2, y + 2, PLAYER_SIZE - 4, PLAYER_SIZE - 4);

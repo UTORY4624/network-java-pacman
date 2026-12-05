@@ -17,6 +17,7 @@ final class GameState {
     final PlayerState ghost;
     final boolean[][] pellets;
     final boolean[][] powerItems;
+    private final boolean[][] ghostPellets;
     int lives = INITIAL_LIVES;
     int remainingMs = ROUND_TIME_MS;
     int powerRemainingMs;
@@ -28,6 +29,7 @@ final class GameState {
 
     GameState(GameMap map, int roundId, long pacmanId, long ghostId) {
         this(map, roundId, pacmanId, ghostId, 4);
+        randomizePowerItems();
     }
 
     // 작은 테스트 맵에서도 같은 갱신 흐름을 검증할 수 있게 충돌 크기를 지정한다.
@@ -43,10 +45,12 @@ final class GameState {
         ghost = new PlayerState(ghostId, "GHOST", map.ghostX, map.ghostY);
         pellets = new boolean[map.height][map.width];
         powerItems = new boolean[map.height][map.width];
+        ghostPellets = new boolean[map.height][map.width];
         // 매 라운드 새 배열을 만들어서 이전 판에서 먹은 내용이 남지 않게 하기
         for (int y = 0; y < map.height; y++) {
             for (int x = 0; x < map.width; x++) {
                 pellets[y][x] = map.tileAt(x, y) == '.';
+                ghostPellets[y][x] = pellets[y][x];
                 powerItems[y][x] = map.tileAt(x, y) == 'o';
             }
         }
@@ -94,8 +98,8 @@ final class GameState {
                 changed = true;
             }
             int px = pacman.x, py = pacman.y, gx = ghost.x, gy = ghost.y;
-            step(pacman, 20);
-            if (!ghostWasWaiting) step(ghost, 23);
+            step(pacman, 40);
+            if (!ghostWasWaiting) step(ghost, 46);
             // 원본 먹이 렌더링: 일반 먹이는 CSV 좌표 + (8px,8px), 파워는 16px.
             int centerX = pacman.x + bodySize / 2, centerY = pacman.y + bodySize / 2;
             int pelletX = centerX - (bodySize == 1 ? 0 : 1);
@@ -150,15 +154,50 @@ final class GameState {
         player.movementCredit += speed;
         if (player.movementCredit < 4000) return;
         player.movementCredit -= 4000;
-        String direction = player.requestedDirection;
+        String direction = canStep(player, player.requestedDirection)
+                ? player.requestedDirection : player.direction;
+        if (!canStep(player, direction)) return;
+        player.x += "LEFT".equals(direction) ? -1 : "RIGHT".equals(direction) ? 1 : 0;
+        player.y += "UP".equals(direction) ? -1 : "DOWN".equals(direction) ? 1 : 0;
+        player.direction = direction;
+    }
+
+    private boolean canStep(PlayerState player, String direction) {
         int x = player.x + ("LEFT".equals(direction) ? -1 : "RIGHT".equals(direction) ? 1 : 0);
         int y = player.y + ("UP".equals(direction) ? -1 : "DOWN".equals(direction) ? 1 : 0);
         for (int yy = y; yy < y + bodySize; yy++) for (int xx = x; xx < x + bodySize; xx++) {
-            if (map.isWall(xx, yy) || (player == pacman && map.isGhostDoor(xx, yy))) return;
+            if (map.isWall(xx, yy) || (player == pacman && map.isGhostDoor(xx, yy))) return false;
         }
-        player.x = x;
-        player.y = y;
-        player.direction = direction;
+        return true;
+    }
+
+    private void randomizePowerItems() {
+        int count = 0;
+        for (boolean[] row : powerItems) for (boolean item : row) if (item) count++;
+        for (boolean[] row : powerItems) Arrays.fill(row, false);
+        // Flood fill valid Pacman top-left positions, so items cannot land in sealed passages.
+        boolean[][] visited = new boolean[map.height][map.width];
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        List<int[]> candidates = new ArrayList<>();
+        queue.add(new int[] {map.pacmanX, map.pacmanY});
+        while (!queue.isEmpty()) {
+            int[] p = queue.remove();
+            int x = p[0], y = p[1];
+            if (!map.contains(x, y) || visited[y][x]) continue;
+            visited[y][x] = true;
+            boolean valid = true;
+            for (int yy = y; yy < y + bodySize; yy++) for (int xx = x; xx < x + bodySize; xx++)
+                if (map.isWall(xx, yy) || map.isGhostDoor(xx, yy)) valid = false;
+            if (!valid) continue;
+            candidates.add(new int[] {x + bodySize / 2, y + bodySize / 2});
+            queue.add(new int[] {x - 1, y}); queue.add(new int[] {x + 1, y});
+            queue.add(new int[] {x, y - 1}); queue.add(new int[] {x, y + 1});
+        }
+        java.util.Collections.shuffle(candidates);
+        for (int i = 0; i < Math.min(count, candidates.size()); i++) {
+            int[] p = candidates.get(i);
+            powerItems[p[1]][p[0]] = true;
+        }
     }
 
     private void reset(PlayerState player, String status, int wait) {
@@ -179,10 +218,19 @@ final class GameState {
         long dx = (long) self.x - opponent.x;
         long dy = (long) self.y - opponent.y;
         boolean visible = dx * dx + dy * dy <= DETECTION_RADIUS * DETECTION_RADIUS;
+        if (self == ghost) {
+            for (int y = 0; y < map.height; y++) for (int x = 0; x < map.width; x++) {
+                long fx = x + 1L - (ghost.x + bodySize / 2);
+                long fy = y + 1L - (ghost.y + bodySize / 2);
+                if (fx * fx + fy * fy <= DETECTION_RADIUS * DETECTION_RADIUS)
+                    ghostPellets[y][x] = pellets[y][x];
+            }
+        }
         return Json.object("type", "GAME_STATE", "roundId", roundId, "sequence", sequence,
                 "phase", phase, "remainingMs", remainingMs, "self", playerData(self),
                 "opponent", visible ? playerData(opponent) : null,
-                "food", Json.object("pellets", coordinates(pellets), "powerItems", coordinates(powerItems)));
+                "food", Json.object("pellets", coordinates(self == ghost ? ghostPellets : pellets),
+                        "powerItems", java.util.Collections.emptyList())));
     }
 
     private Map<String, Object> playerData(PlayerState player) {

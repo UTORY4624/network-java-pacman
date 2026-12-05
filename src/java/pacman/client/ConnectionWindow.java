@@ -89,8 +89,19 @@ public class ConnectionWindow extends JFrame {
             }
         });
         pack();
-        setMinimumSize(new java.awt.Dimension(640, 600));
+        fitToScreen();
         setLocationRelativeTo(null);
+    }
+
+    private void fitToScreen() {
+        java.awt.Rectangle bounds = getGraphicsConfiguration().getBounds();
+        Insets edges = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
+        int width = Math.max(1, bounds.width - edges.left - edges.right);
+        int height = Math.max(1, bounds.height - edges.top - edges.bottom);
+        setMinimumSize(new java.awt.Dimension(Math.min(480, width), Math.min(400, height)));
+        setSize(Math.min(getWidth(), width), Math.min(getHeight(), height));
+        setLocation(bounds.x + edges.left + (width - getWidth()) / 2,
+                bounds.y + edges.top + (height - getHeight()) / 2);
     }
 
     private void clickConnect() {
@@ -168,8 +179,8 @@ public class ConnectionWindow extends JFrame {
         screens.add(lobby, "lobby");
         cards.show(screens, "lobby");
         getRootPane().setDefaultButton(null);
-        setSize(Math.max(getWidth(), screens.getPreferredSize().width),
-                Math.max(getHeight(), screens.getPreferredSize().height + getInsets().top + getInsets().bottom));
+        pack();
+        fitToScreen();
     }
 
     private void showConnect(String message) {
