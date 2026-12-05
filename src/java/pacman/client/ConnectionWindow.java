@@ -20,8 +20,8 @@ import javax.swing.UIManager;
 
 public class ConnectionWindow extends JFrame {
     private static final long serialVersionUID = 1L;
-    private final JTextField hostField = new JTextField("127.0.0.1", 20);
-    private final JTextField portField = new JTextField("5555", 20);
+    private final JTextField hostField = inputField("127.0.0.1");
+    private final JTextField portField = inputField("5555");
     private final JButton connectButton = new JButton("접속하기");
     private final JLabel statusLabel = new JLabel("서버 주소와 포트를 입력하고 접속해주세요.");
     private final CardLayout cards = new CardLayout();
@@ -57,8 +57,6 @@ public class ConnectionWindow extends JFrame {
         layout.insets = new Insets(8, 0, 8, 0);
         ArcadeTheme.style(hostField);
         ArcadeTheme.style(portField);
-        hostField.setMinimumSize(new java.awt.Dimension(80, hostField.getPreferredSize().height));
-        portField.setMinimumSize(new java.awt.Dimension(80, portField.getPreferredSize().height));
         fields.add(hostField, layout);
         layout.gridy = 1;
         fields.add(portField, layout);
@@ -97,6 +95,14 @@ public class ConnectionWindow extends JFrame {
         pack();
         fitToScreen();
         setLocationRelativeTo(null);
+    }
+
+    private static JTextField inputField(String value) {
+        return new JTextField(value, 20) {
+            @Override public java.awt.Dimension getMinimumSize() {
+                return new java.awt.Dimension(80, getPreferredSize().height);
+            }
+        };
     }
 
     private static final class ConnectViewport extends JPanel implements javax.swing.Scrollable {
