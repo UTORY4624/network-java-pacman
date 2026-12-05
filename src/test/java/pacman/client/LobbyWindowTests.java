@@ -154,7 +154,36 @@ public class LobbyWindowTests {
                 && label(second, "팩맨 목숨 · 1") == null
                 && NetworkGameplayTests.pixel(boards[0], centerX, pacmanY) == colors[0]
                 && NetworkGameplayTests.pixel(boards[1], centerX, ghostY) == colors[1], "respawn preserves self and hides distant Pacman data");
-        waitFor(() -> bothHide(first, second, "팩맨 재배치 대기 중"), "both clients clear the respawn notice");
+        waitFor(() -> bothShow(first, second, "3"), "두 맵의 카운트다운 3");
+        SwingUtilities.invokeAndWait(() -> {
+            for (JComponent board : boards) {
+                board.doLayout();
+                JLabel countdown = find(board, JLabel.class, "3");
+                check(countdown != null && Math.abs(countdown.getX() + countdown.getWidth() / 2
+                        - board.getWidth() / 2) <= 1 && Math.abs(countdown.getY() + countdown.getHeight() / 2
+                        - board.getHeight() / 2) <= 1, "숫자는 게임 보드 중앙에 표시");
+            }
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            NetworkGameplayTests.press(boards[0], "LEFT");
+            NetworkGameplayTests.press(boards[1], "RIGHT");
+        });
+        waitFor(() -> bothShow(first, second, "2"), "두 맵의 카운트다운 2");
+        waitFor(() -> bothShow(first, second, "1"), "두 맵의 카운트다운 1");
+        SwingUtilities.invokeAndWait(() -> check(
+                NetworkGameplayTests.pixel(boards[0], centerX, pacmanY) == colors[0]
+                        && NetworkGameplayTests.pixel(boards[1], centerX, ghostY) == colors[1],
+                "대기 중 누른 방향키로 움직이지 않음"));
+        waitFor(() -> bothHide(first, second, "1")
+                && bothHide(first, second, "팩맨 재배치 대기 중"), "재배치 종료와 함께 두 카운트다운 사라짐");
+        SwingUtilities.invokeAndWait(() -> {
+            NetworkGameplayTests.press(boards[0], "LEFT");
+            NetworkGameplayTests.press(boards[1], "RIGHT");
+        });
+        waitFor(() -> NetworkGameplayTests.pixel(boards[0], leftOfPacman, pacmanY) == colors[0]
+                && NetworkGameplayTests.pixel(boards[1], rightOfGhost, ghostY) == colors[1],
+                "카운트다운이 끝나면 두 클라이언트 모두 새 방향 입력으로 이동");
+        System.out.println("PASS / 두 창에서 재배치 3 → 2 → 1 표시, 대기 중 입력 차단, 이동 재개");
 
         GameUiScenario.placePacmanByPowerItem(server);
         waitFor(() -> label(first, "파워 · 5초") != null && label(second, "파워 · 5초") == null, "only visible Pacman data includes power");
@@ -162,6 +191,9 @@ public class LobbyWindowTests {
         waitFor(() -> label(second, "유령 복귀 대기 중") != null && label(first, "유령 복귀 대기 중") == null
                 && label(first, "팩맨 목숨 · 1") != null
                 && NetworkGameplayTests.pixel(boards[1], centerX, ghostY) == colors[1], "only Ghost sees its distant return state");
+        SwingUtilities.invokeAndWait(() -> check(bothHide(first, second, "3")
+                && bothHide(first, second, "2") && bothHide(first, second, "1"),
+                "유령만 복귀할 때 양측 재배치 카운트다운을 띄우지 않음"));
         waitFor(() -> bothHide(first, second, "유령 복귀 대기 중"), "both clients clear the return notice");
         waitFor(() -> label(first, "파워 · 없음") != null && label(second, "파워 · 없음") == null, "hidden Pacman data remains absent after power expires");
     }

@@ -8,6 +8,7 @@ import java.util.Map;
 // 이 데이터는 서버가 관리하고, 클라이언트는 전달받은 값으로 화면만 그리기
 final class GameState {
     static final int INITIAL_LIVES = 2;
+    private static final int POWER_START_EXCLUSION_RADIUS = 5;
     static final int ROUND_TIME_MS = 180000;
     static final int DETECTION_RADIUS = 5;
     final GameMap map;
@@ -201,7 +202,10 @@ final class GameState {
             for (int yy = y; yy < y + bodySize; yy++) for (int xx = x; xx < x + bodySize; xx++)
                 if (map.isWall(xx, yy) || map.isGhostDoor(xx, yy)) valid = false;
             if (!valid) continue;
-            candidates.add(new int[] {x + bodySize / 2, y + bodySize / 2});
+            int dx = x - map.pacmanX, dy = y - map.pacmanY;
+            if (dx * dx + dy * dy > POWER_START_EXCLUSION_RADIUS * POWER_START_EXCLUSION_RADIUS) {
+                candidates.add(new int[] {x + bodySize / 2, y + bodySize / 2});
+            }
             queue.add(new int[] {x - 1, y}); queue.add(new int[] {x + 1, y});
             queue.add(new int[] {x, y - 1}); queue.add(new int[] {x, y + 1});
         }
@@ -239,7 +243,9 @@ final class GameState {
                     ghostPellets[y][x] = pellets[y][x];
             }
         }
+        int respawnSeconds = "RESPAWNING".equals(pacman.status) ? (pacman.waitRemainingMs + 999) / 1000 : 0;
         return Json.object("type", "GAME_STATE", "roundId", roundId, "sequence", sequence,
+                "respawnSeconds", respawnSeconds,
                 "phase", phase, "remainingMs", remainingMs, "self", playerData(self),
                 "opponent", visible ? playerData(opponent) : null,
                 "food", Json.object("pellets", coordinates(self == ghost ? ghostPellets : pellets),

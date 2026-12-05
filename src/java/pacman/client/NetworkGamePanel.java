@@ -2,8 +2,10 @@ package pacman.client;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
@@ -18,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 
@@ -35,6 +39,7 @@ final class NetworkGamePanel extends JPanel {
     private final long playerId;
     private final List<String[]> map = loadMap();
     private final GameStatusPanel status = new GameStatusPanel();
+    private final JLabel respawnCountdown = new JLabel();
     private Long roundId;
     private long sequence;
     private boolean canMove;
@@ -51,6 +56,14 @@ final class NetworkGamePanel extends JPanel {
         setBackground(new Color(15, 19, 35));
         setPreferredSize(map.isEmpty() ? new Dimension(448, 496)
                 : new Dimension(map.get(0).length * TILE_SIZE, map.size() * TILE_SIZE));
+        setLayout(new GridBagLayout());
+        respawnCountdown.setFont(respawnCountdown.getFont().deriveFont(Font.BOLD, 42f));
+        respawnCountdown.setForeground(PACMAN);
+        respawnCountdown.setBackground(getBackground());
+        respawnCountdown.setOpaque(true);
+        respawnCountdown.setBorder(BorderFactory.createEmptyBorder(4, 24, 4, 24));
+        respawnCountdown.setVisible(false);
+        add(respawnCountdown);
         for (String direction : new String[] {"UP", "DOWN", "LEFT", "RIGHT"}) {
             String command = "MOVE " + direction;
             getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(direction), command);
@@ -86,6 +99,7 @@ final class NetworkGamePanel extends JPanel {
         roundId = null;
         sequence = 0;
         canMove = false;
+        respawnCountdown.setVisible(false);
         selfMotion.clear(); opponentMotion.clear();
         self = null;
         opponent = null;
@@ -99,6 +113,7 @@ final class NetworkGamePanel extends JPanel {
         if (roundId == null || !roundId.equals(id)) return false;
         roundId = null;
         canMove = false;
+        respawnCountdown.setVisible(false);
         selfMotion.clear(); opponentMotion.clear();
         return true;
     }
@@ -128,6 +143,11 @@ final class NetworkGamePanel extends JPanel {
         pellets = foodPositions(foodData.get("pellets"));
         powerItems = foodPositions(foodData.get("powerItems"));
         status.update(message.get("remainingMs"), selfData, opponentData);
+        Object seconds = message.get("respawnSeconds");
+        boolean respawning = "RESPAWNING".equals(selfData.get("status"))
+                && seconds instanceof Long && (Long) seconds > 0;
+        if (respawning) respawnCountdown.setText(seconds.toString());
+        respawnCountdown.setVisible(respawning);
         canMove = "PLAYING".equals(message.get("phase")) && "ACTIVE".equals(selfData.get("status"))
                 && !Long.valueOf(0).equals(message.get("remainingMs"))
                 && !Long.valueOf(0).equals(selfData.get("lives"))
