@@ -72,7 +72,7 @@ public class GameStateTests {
     }
 
     private static void checkHiddenFood() throws Exception {
-        GameState s = new GameState(GameMap.read(new StringReader("P;.; ; ; ; ; ; ; ; ; ; ;b\\n")), 1, 1, 2, 1);
+        GameState s = new GameState(GameMap.read(new StringReader("P;.; ; ; ; ; ; ; ; ; ; ;b\n")), 1, 1, 2, 1);
         String initial = Json.encode(s.snapshot(2).get("food"));
         s.pellets[0][1] = false;
         check(initial.equals(Json.encode(s.snapshot(2).get("food"))), "먼 곳에서 먹어도 유령 정보 불변");
@@ -81,11 +81,11 @@ public class GameStateTests {
         check(!initial.equals(near), "접근한 뒤 먹이 변화 확인");
         s.ghost.x = 12;
         check(near.equals(Json.encode(s.snapshot(2).get("food"))), "떠나도 확인한 흔적 유지");
-        check(Json.encode(s.snapshot(1)).contains("\\"powerItems\\":[]"), "숨은 아이템 좌표 미전송");
+        check(Json.encode(s.snapshot(1)).contains("\"powerItems\":[]"), "숨은 아이템 좌표 미전송");
     }
 
     private static void checkBufferedTurn() throws Exception {
-        GameState s = new GameState(GameMap.read(new StringReader("x;x; ;x;x\\nP; ; ; ;b\\n.;x;x;x;x\\n")), 1, 1, 2, 1);
+        GameState s = new GameState(GameMap.read(new StringReader("x;x; ;x;x\nP; ; ; ;b\n.;x;x;x;x\n")), 1, 1, 2, 1);
         s.move(1, "RIGHT"); s.advance(100);
         check(s.pacman.x == 1, "2배 속도 100ms 한 칸");
         s.move(1, "UP"); s.advance(100);

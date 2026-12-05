@@ -16,9 +16,45 @@ import javax.swing.SwingUtilities;
 
 public class NetworkGameplayTests {
     public static void main(String[] args) throws Exception {
+        checkInterpolation();
         SwingUtilities.invokeAndWait(NetworkGameplayTests::checkGameplay);
         SwingUtilities.invokeAndWait(NetworkGameplayTests::checkGameStatus);
         System.out.println("PASS / gameplay input, positions, food, clock, lives and player status");
+    }
+
+    private static void checkInterpolation() throws Exception {
+        Class<?> playerType = Class.forName("pacman.client.NetworkGamePanel$Player");
+        Class<?> motionType = Class.forName("pacman.client.NetworkGamePanel$Motion");
+        java.lang.reflect.Method from = playerType.getDeclaredMethod("from", java.util.Map.class);
+        from.setAccessible(true);
+        java.lang.reflect.Constructor<?> constructor = motionType.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        Object motion = constructor.newInstance();
+        java.lang.reflect.Method update = motionType.getDeclaredMethod("update", playerType, long.class);
+        java.lang.reflect.Method x = motionType.getDeclaredMethod("x", long.class);
+        update.setAccessible(true); x.setAccessible(true);
+        Object a = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 6, "ACTIVE", "")));
+        Object b = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 7, "ACTIVE", "")));
+        Object c = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 8, "ACTIVE", "")));
+        update.invoke(motion, a, 0L);
+        update.invoke(motion, b, 100000000L);
+        check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.0) < .001,
+                "halfway rendering lies between confirmed adjacent positions");
+        update.invoke(motion, b, 150000000L);
+        check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.0) < .001,
+                "duplicate snapshot does not jump to the destination");
+        update.invoke(motion, c, 150000000L);
+        check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.0) < .001,
+                "next target starts from the displayed position");
+        check(Math.abs((Double) x.invoke(motion, 250000000L) - 64.0) < .001,
+                "animation ends at the server position without extrapolation");
+        update.invoke(motion, null, 260000000L);
+        update.invoke(motion, a, 270000000L);
+        check((Double) x.invoke(motion, 270000000L) == 48.0,
+                "newly visible player does not interpolate from stale coordinates");
+        Object waiting = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 7, "RESPAWNING", "")));
+        update.invoke(motion, waiting, 280000000L);
+        check((Double) x.invoke(motion, 280000000L) == 56.0, "respawn snaps immediately");
     }
 
     private static void checkGameStatus() {
