@@ -112,7 +112,8 @@ public class ConnectionWindowTests {
                             field.getBounds(), scroll.getViewport().getView());
                     ((javax.swing.JComponent) scroll.getViewport().getView()).scrollRectToVisible(bounds);
                     if (!scroll.getViewport().getViewRect().contains(bounds))
-                        throw new AssertionError("작은 창에서도 입력/버튼 전체로 스크롤 가능해야 함");
+                        throw new AssertionError("접근 불가: size=" + size[0] + "x" + size[1] + " font=" + fontSize
+                                + " bounds=" + bounds + " viewport=" + scroll.getViewport().getViewRect());
                 }
             }
         }

@@ -57,6 +57,8 @@ public class ConnectionWindow extends JFrame {
         layout.insets = new Insets(8, 0, 8, 0);
         ArcadeTheme.style(hostField);
         ArcadeTheme.style(portField);
+        hostField.setMinimumSize(new java.awt.Dimension(80, hostField.getPreferredSize().height));
+        portField.setMinimumSize(new java.awt.Dimension(80, portField.getPreferredSize().height));
         fields.add(hostField, layout);
         layout.gridy = 1;
         fields.add(portField, layout);
@@ -76,7 +78,7 @@ public class ConnectionWindow extends JFrame {
         footer.add(statusLabel);
         footer.add(ArcadeTheme.label("2 PLAYERS    /    180 SECONDS    /    ONE WINNER", 11, ArcadeTheme.MUTED));
         panel.add(footer, BorderLayout.SOUTH);
-        javax.swing.JScrollPane connectScroll = new javax.swing.JScrollPane(panel);
+        javax.swing.JScrollPane connectScroll = new javax.swing.JScrollPane(new ConnectViewport(panel));
         connectScroll.setBorder(BorderFactory.createEmptyBorder());
         connectScroll.getVerticalScrollBar().setUnitIncrement(20);
         connectScroll.setPreferredSize(new java.awt.Dimension(720,
@@ -95,6 +97,18 @@ public class ConnectionWindow extends JFrame {
         pack();
         fitToScreen();
         setLocationRelativeTo(null);
+    }
+
+    private static final class ConnectViewport extends JPanel implements javax.swing.Scrollable {
+        ConnectViewport(JPanel content) {
+            super(new BorderLayout());
+            add(content, BorderLayout.CENTER);
+        }
+        public java.awt.Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        public int getScrollableUnitIncrement(java.awt.Rectangle r, int orientation, int direction) { return 20; }
+        public int getScrollableBlockIncrement(java.awt.Rectangle r, int orientation, int direction) { return Math.max(20, r.height - 20); }
+        public boolean getScrollableTracksViewportWidth() { return true; }
+        public boolean getScrollableTracksViewportHeight() { return false; }
     }
 
     private void fitToScreen() {
