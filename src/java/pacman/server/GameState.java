@@ -155,11 +155,13 @@ final class GameState {
         if (player.movementCredit < 4000) return;
         player.movementCredit -= 4000;
         String direction = canStep(player, player.requestedDirection)
-                ? player.requestedDirection : player.direction;
+                ? player.requestedDirection : player.hasMoved ? player.direction : null;
+        if (direction == null) return;
         if (!canStep(player, direction)) return;
         player.x += "LEFT".equals(direction) ? -1 : "RIGHT".equals(direction) ? 1 : 0;
         player.y += "UP".equals(direction) ? -1 : "DOWN".equals(direction) ? 1 : 0;
         player.direction = direction;
+        player.hasMoved = true;
     }
 
     private boolean canStep(PlayerState player, String direction) {
@@ -204,6 +206,7 @@ final class GameState {
         player.x = player.startX;
         player.y = player.startY;
         player.direction = "LEFT";
+        player.hasMoved = false;
         player.requestedDirection = null;
         player.movementCredit = 0;
         player.status = status;

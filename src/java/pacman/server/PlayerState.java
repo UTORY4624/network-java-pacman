@@ -11,6 +11,7 @@ final class PlayerState {
     // 입력 전에는 정지. 4000 단위마다 한 칸 이동 (팩맨 40/ms, 유령 46/ms).
     String requestedDirection;
     int movementCredit;
+    boolean hasMoved;
     String status = "ACTIVE";
     int waitRemainingMs;
 
