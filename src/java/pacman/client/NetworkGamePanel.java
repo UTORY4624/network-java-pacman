@@ -38,9 +38,8 @@ final class NetworkGamePanel extends JPanel {
     private Long roundId;
     private long sequence;
     private boolean canMove;
-    private Player previousSelf;
-    private Player previousOpponent;
-    private long receivedAt;
+    private final Motion selfMotion = new Motion();
+    private final Motion opponentMotion = new Motion();
     private final javax.swing.Timer animation = new javax.swing.Timer(16, event -> repaint());
     private Player self;
     private Player opponent;
@@ -87,7 +86,7 @@ final class NetworkGamePanel extends JPanel {
         roundId = null;
         sequence = 0;
         canMove = false;
-        previousSelf = previousOpponent = null;
+        selfMotion.clear(); opponentMotion.clear();
         self = null;
         opponent = null;
         pellets = Collections.emptyList();
@@ -100,7 +99,7 @@ final class NetworkGamePanel extends JPanel {
         if (roundId == null || !roundId.equals(id)) return false;
         roundId = null;
         canMove = false;
-        previousSelf = previousOpponent = null;
+        selfMotion.clear(); opponentMotion.clear();
         return true;
     }
 
@@ -117,13 +116,13 @@ final class NetworkGamePanel extends JPanel {
         if (nextSelf == null) return;
 
         sequence = (Long) receivedSequence;
-        previousSelf = self;
-        previousOpponent = opponent;
-        receivedAt = System.nanoTime();
         self = nextSelf;
         Object receivedOpponent = message.get("opponent");
         Map<?, ?> opponentData = receivedOpponent instanceof Map<?, ?> ? (Map<?, ?>) receivedOpponent : null;
         opponent = opponentData == null ? null : Player.from(opponentData);
+        long now = System.nanoTime();
+        selfMotion.update(self, now);
+        opponentMotion.update(opponent, now);
         Object food = message.get("food");
         Map<?, ?> foodData = food instanceof Map<?, ?> ? (Map<?, ?>) food : Collections.emptyMap();
         pellets = foodPositions(foodData.get("pellets"));
@@ -165,24 +164,50 @@ final class NetworkGamePanel extends JPanel {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         drawFood(g, pellets, TILE_SIZE, 4, PELLET);
 
-        drawPlayer(g, opponent, previousOpponent, false);
-        drawPlayer(g, self, previousSelf, true);
+        drawPlayer(g, opponent, opponentMotion, false);
+        drawPlayer(g, self, selfMotion, true);
         g.dispose();
     }
 
-    private void drawPlayer(Graphics2D g, Player current, Player previous, boolean isSelf) {
+    private void drawPlayer(Graphics2D g, Player current, Motion motion, boolean isSelf) {
         if (current == null) return;
-        double progress = Math.min(1.0, Math.max(0.0, (System.nanoTime() - receivedAt) / 100000000.0));
-        // Interpolate only adjacent, straight, active movement. Never bridge a corner,
-        // teleport, respawn or a newly visible opponent.
-        boolean interpolate = isShowing() && previous != null
-                && "ACTIVE".equals(current.status) && "ACTIVE".equals(previous.status)
-                && Math.abs(current.x - previous.x) + Math.abs(current.y - previous.y) == TILE_SIZE;
         Graphics2D p = (Graphics2D) g.create();
-        if (interpolate) p.translate((previous.x - current.x) * (1 - progress),
-                (previous.y - current.y) * (1 - progress));
+        if (isShowing()) {
+            long now = System.nanoTime();
+            p.translate(motion.x(now) - current.x, motion.y(now) - current.y);
+        }
         current.draw(p, isSelf);
         p.dispose();
+    }
+
+    // Retarget from the displayed position, not the previous destination.
+    // Duplicate snapshots must not restart an in-flight animation.
+    private static final class Motion {
+        private Player target;
+        private double fromX, fromY;
+        private long started;
+        void clear() { target = null; }
+        double fraction(long now) { return Math.min(1, Math.max(0, (now - started) / 100000000.0)); }
+        double x(long now) { return target == null ? 0 : fromX + (target.x - fromX) * fraction(now); }
+        double y(long now) { return target == null ? 0 : fromY + (target.y - fromY) * fraction(now); }
+        void update(Player next, long now) {
+            if (next == null) { clear(); return; }
+            if (target != null && next.x == target.x && next.y == target.y
+                    && "ACTIVE".equals(next.status) && "ACTIVE".equals(target.status)) {
+                target = next;
+                return;
+            }
+            double oldX = x(now), oldY = y(now);
+            boolean adjacent = target != null && "ACTIVE".equals(next.status)
+                    && "ACTIVE".equals(target.status)
+                    && Math.abs(next.x - target.x) + Math.abs(next.y - target.y) == TILE_SIZE;
+            // A pending turn must not produce a diagonal shortcut through a wall.
+            boolean straight = next.x == oldX || next.y == oldY;
+            fromX = adjacent && straight ? oldX : next.x;
+            fromY = adjacent && straight ? oldY : next.y;
+            target = next;
+            started = now;
+        }
     }
 
     private List<Point> foodPositions(Object value) {

@@ -230,7 +230,7 @@ final class GameState {
                 "phase", phase, "remainingMs", remainingMs, "self", playerData(self),
                 "opponent", visible ? playerData(opponent) : null,
                 "food", Json.object("pellets", coordinates(self == ghost ? ghostPellets : pellets),
-                        "powerItems", java.util.Collections.emptyList())));
+                        "powerItems", java.util.Collections.emptyList()));
     }
 
     private Map<String, Object> playerData(PlayerState player) {
