@@ -16,9 +16,62 @@ import javax.swing.SwingUtilities;
 
 public class NetworkGameplayTests {
     public static void main(String[] args) throws Exception {
+        checkInterpolation();
         SwingUtilities.invokeAndWait(NetworkGameplayTests::checkGameplay);
         SwingUtilities.invokeAndWait(NetworkGameplayTests::checkGameStatus);
         System.out.println("PASS / gameplay input, positions, food, clock, lives and player status");
+    }
+
+    private static void checkInterpolation() throws Exception {
+        Class<?> playerType = Class.forName("pacman.client.NetworkGamePanel$Player");
+        Class<?> motionType = Class.forName("pacman.client.NetworkGamePanel$Motion");
+        java.lang.reflect.Method from = playerType.getDeclaredMethod("from", java.util.Map.class);
+        from.setAccessible(true);
+        java.lang.reflect.Constructor<?> constructor = motionType.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        Object motion = constructor.newInstance();
+        java.lang.reflect.Method update = motionType.getDeclaredMethod("update", playerType, long.class);
+        java.lang.reflect.Method x = motionType.getDeclaredMethod("x", long.class);
+        update.setAccessible(true); x.setAccessible(true);
+        Object a = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 6, "ACTIVE", "")));
+        Object b = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 7, "ACTIVE", "")));
+        Object c = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 8, "ACTIVE", "")));
+        update.invoke(motion, a, 0L);
+        update.invoke(motion, b, 100000000L);
+        check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.0) < .001,
+                "halfway rendering lies between confirmed adjacent positions");
+        update.invoke(motion, b, 150000000L);
+        check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.0) < .001,
+                "duplicate snapshot does not jump to the destination");
+        update.invoke(motion, c, 150000000L);
+        check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.0) < .001,
+                "next target starts from the displayed position");
+        check(Math.abs((Double) x.invoke(motion, 300000000L) - 64.0) < .001,
+                "animation ends at the server position without extrapolation");
+        update.invoke(motion, null, 310000000L);
+        update.invoke(motion, a, 320000000L);
+        check((Double) x.invoke(motion, 320000000L) == 48.0,
+                "newly visible player does not interpolate from stale coordinates");
+        Object waiting = from.invoke(null, ServerJson.parse(player(1, "PACMAN", 7, "RESPAWNING", "")));
+        update.invoke(motion, waiting, 330000000L);
+        check((Double) x.invoke(motion, 330000000L) == 56.0, "respawn snaps immediately");
+        Object ghostA = from.invoke(null, ServerJson.parse(player(2, "GHOST", 6, "ACTIVE", "")));
+        Object ghostB = from.invoke(null, ServerJson.parse(player(2, "GHOST", 8, "ACTIVE", "")));
+        Object ghostTurn = from.invoke(null, ServerJson.parse(
+                player(2, "GHOST", 8, "ACTIVE", "").replace("\"y\":6", "\"y\":7")));
+        java.lang.reflect.Method y = motionType.getDeclaredMethod("y", long.class);
+        y.setAccessible(true);
+        motion = constructor.newInstance();
+        update.invoke(motion, ghostA, 0L);
+        update.invoke(motion, ghostB, 100000000L);
+        check((Double) x.invoke(motion, 100000000L) == 48.0, "two-cell Ghost update does not snap");
+        check(Math.abs((Double) x.invoke(motion, 150000000L) - 52.6) < .001, "Ghost keeps 92px/sec render speed");
+        update.invoke(motion, ghostTurn, 200000000L);
+        check(Math.abs((Double) x.invoke(motion, 250000000L) - 61.8) < .001
+                && (Double) y.invoke(motion, 250000000L) == 48.0, "finish old segment before turning");
+        check((Double) x.invoke(motion, 300000000L) == 64.0
+                && Math.abs((Double) y.invoke(motion, 300000000L) - 50.4) < .001, "turn follows the corner without diagonal jump");
+
     }
 
     private static void checkGameStatus() {
@@ -44,8 +97,8 @@ public class NetworkGameplayTests {
         for (int i = 0; i < clients.length; i++) {
             check(hasLabel(clients[i], "남은 시간 · 03:00") && hasLabel(clients[i], "팩맨 목숨 · 2"),
                     "both clients show the initial server time and lives");
-            check(pixel(boards[i], pelletX, pelletY) != emptyPellet && pixel(boards[i], powerX, powerY) != emptyPower,
-                    "both clients show the food from the server");
+            check(pixel(boards[i], pelletX, pelletY) != emptyPellet && pixel(boards[i], powerX, powerY) == emptyPower,
+                    "pellets are visible and power items stay hidden");
         }
 
         String poweredPacman = player(1, "PACMAN", 6, "ACTIVE", ",\"lives\":2,\"powerRemainingMs\":4100");

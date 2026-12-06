@@ -21,13 +21,13 @@
 | 구분 | 허용 값 | 설명 |
 | --- | --- | --- |
 | 역할 `role` | `PACMAN`, `GHOST`, `null` | 아직 역할을 고르지 않았으면 `null` |
-| 방향 `direction` | `UP`, `DOWN`, `LEFT`, `RIGHT` | 마지막으로 받은 이동 방향 |
+| 방향 `direction` | `UP`, `DOWN`, `LEFT`, `RIGHT` | 서버가 실제 이동에 적용한 방향 |
 | 라운드 상태 `phase` | `LOBBY`, `PLAYING`, `RESULT` | 대기·진행·결과 화면 상태 |
 | 캐릭터 상태 `status` | `ACTIVE`, `RESPAWNING`, `RETURNING` | 일반 이동·팩맨 재배치 대기·유령 복귀 대기 |
 | 승자 `winner` | `PACMAN`, `GHOST` | 라운드가 끝났을 때만 사용 |
 | 종료 이유 `reason` | `ALL_PELLETS`, `NO_LIVES`, `TIMEOUT` | 팩맨 먹이 완료·팩맨 목숨 소진·시간 초과 |
 
-좌표 `x`, `y`는 맵의 칸 번호를 쓰는 정수이며 왼쪽 위를 `(0, 0)`으로 한다. 칸 사이 위치를 소수로 보내지 않는다. 서버가 좌표 계산과 벽 충돌을 처리하며, 클라이언트는 받은 좌표를 표시만 한다.
+좌표 `x`, `y`는 맵의 칸 번호를 쓰는 정수이며 왼쪽 위를 `(0, 0)`으로 한다. 칸 사이 위치를 소수로 보내지 않는다. 서버가 좌표 계산과 벽 충돌을 처리하며, 클라이언트는 받은 인접 좌표 사이를 보간하여 표시하며 서버 위치를 예측해 앞서 이동하지 않는다.
 
 ## 3. 클라이언트 요청
 
@@ -82,19 +82,20 @@ PING
 서버는 첫 구현 기준으로 게임 중 100ms마다, 그리고 시작·재배치·파워 획득·접촉처럼 중요한 상태가 바뀐 직후 `GAME_STATE`를 보낸다. `sequence`는 같은 `roundId` 안에서 1씩 증가한다. 클라이언트는 이전 번호보다 작은 상태를 받으면 표시하지 않는다. 전송 주기는 두 PC 플레이 테스트 후 조정할 수 있다.
 
 ```json
-{"type":"GAME_STATE","roundId":1,"sequence":17,"phase":"PLAYING","remainingMs":178300,"self":{"id":1,"role":"PACMAN","x":10,"y":8,"direction":"LEFT","status":"ACTIVE","lives":2,"powerRemainingMs":0},"opponent":null,"food":{"pellets":[[1,1],[2,1]],"powerItems":[[13,3]]}}
+{"type":"GAME_STATE","roundId":1,"sequence":17,"phase":"PLAYING","remainingMs":178300,"self":{"id":1,"role":"PACMAN","x":10,"y":8,"direction":"LEFT","status":"ACTIVE","lives":2,"powerRemainingMs":0},"opponent":null,"food":{"pellets":[[1,1],[2,1]],"powerItems":[]}}
 ```
 
 - `self`에는 받는 사용자의 위치와 상태를 항상 넣는다.
 - `opponent`는 상대가 탐지 거리 5칸 이하일 때만 넣는다. 보일 때는 `id`, `role`, `x`, `y`, `direction`, `status`를 넣는다. 상대가 팩맨이면 `lives`, `powerRemainingMs`도 넣는다. 범위 밖이면 `null`로 보내며, 상대 좌표를 이전 값으로 남기지 않는다.
-- `food`에는 남아 있는 일반 먹이와 파워 아이템 좌표를 항상 넣는다. 상대 위치와 달리 먹이 변화는 두 사용자에게 모두 공유한다.
+- `food.pellets`는 팩맨에게 현재 전체 먹이, 유령에게 마지막으로 확인한 먹이를 전달한다. 유령 주변 반경 5칸 안의 먹이만 실제 상태로 갱신하고 범위 밖은 이전 정보를 유지한다. 라운드 시작 시에는 25% 줄인 초기 먹이 배치(180개)를 기억한다.
+- `food.powerItems`는 숨은 아이템의 위치 노출을 막기 위해 항상 빈 배열이다. 서버는 매 라운드 도달 가능한 통로에 4개를 무작위 배치하고 획득 여부를 판정한다.
 - `lives`와 `powerRemainingMs`는 팩맨 상태에서 사용한다. 유령에는 넣지 않는다.
 - `status`가 `RESPAWNING`이면 팩맨 재배치 3초, `RETURNING`이면 유령 복귀 3초를 뜻한다. 자세한 시간 처리 규칙은 게임 규칙 문서를 따른다.
 
 상대가 보이는 상태의 예시는 아래와 같다.
 
 ```json
-{"type":"GAME_STATE","roundId":1,"sequence":18,"phase":"PLAYING","remainingMs":178200,"self":{"id":1,"role":"PACMAN","x":10,"y":8,"direction":"LEFT","status":"ACTIVE","lives":2,"powerRemainingMs":0},"opponent":{"id":2,"role":"GHOST","x":12,"y":8,"direction":"UP","status":"ACTIVE"},"food":{"pellets":[[1,1],[2,1]],"powerItems":[[13,3]]}}
+{"type":"GAME_STATE","roundId":1,"sequence":18,"phase":"PLAYING","remainingMs":178200,"self":{"id":1,"role":"PACMAN","x":10,"y":8,"direction":"LEFT","status":"ACTIVE","lives":2,"powerRemainingMs":0},"opponent":{"id":2,"role":"GHOST","x":12,"y":8,"direction":"UP","status":"ACTIVE"},"food":{"pellets":[[1,1],[2,1]],"powerItems":[]}}
 ```
 
 ### 결과와 재대결

@@ -28,7 +28,7 @@ public class DetectionTests {
         check(hidden.get("self").equals(self) && hidden.get("food").equals(food), "본인과 먹이 정보 유지");
         state.pellets[2][2] = false;
         check(!state.snapshot(7).get("food").equals(food)
-                && state.snapshot(7).get("food").equals(state.snapshot(9).get("food")), "범위 밖에서도 먹이 변화 공유");
+                && !state.snapshot(7).get("food").equals(state.snapshot(9).get("food")), "유령 범위 밖 먹이 변화 숨김");
         state.powerRemainingMs = 5000;
         check(state.snapshot(7).get("opponent") == null && state.snapshot(9).get("opponent") == null,
                 "파워 효과 중에도 범위 밖 상대 숨김");

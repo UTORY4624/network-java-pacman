@@ -97,6 +97,7 @@ public class LobbyWindowTests {
     }
 
     private static void checkGameplay(PacmanServer server, ConnectionWindow first, ConnectionWindow second) throws Exception {
+        GameUiScenario.clearPowerItems(server);
         JComponent[] boards = new JComponent[2];
         int[] colors = new int[2];
         SwingUtilities.invokeAndWait(() -> {
@@ -137,7 +138,9 @@ public class LobbyWindowTests {
         SwingUtilities.invokeAndWait(() -> NetworkGameplayTests.press(boards[1], "RIGHT"));
         waitFor(() -> NetworkGameplayTests.pixel(boards[1], rightOfGhost, ghostY) == colors[1]
                 && NetworkGameplayTests.pixel(boards[0], rightOfGhost, ghostY) != colors[1], "Ghost moves only in its own distant view");
-        waitFor(() -> matchesBoth(boards, pelletX, pelletY, background), "both clients remove the collected pellet");
+        waitFor(() -> NetworkGameplayTests.pixel(boards[0], pelletX, pelletY) == background
+                && NetworkGameplayTests.pixel(boards[1], pelletX, pelletY) != background,
+                "Pacman sees collected food while the distant Ghost retains its last view");
 
         GameUiScenario.placeAtDetectionDistance(server, 5);
         waitFor(() -> matchesBoth(boards, centerX + 40, pacmanY, colors[1])

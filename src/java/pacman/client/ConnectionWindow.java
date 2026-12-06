@@ -20,8 +20,8 @@ import javax.swing.UIManager;
 
 public class ConnectionWindow extends JFrame {
     private static final long serialVersionUID = 1L;
-    private final JTextField hostField = new JTextField("127.0.0.1", 20);
-    private final JTextField portField = new JTextField("5555", 20);
+    private final JTextField hostField = inputField("127.0.0.1");
+    private final JTextField portField = inputField("5555");
     private final JButton connectButton = new JButton("접속하기");
     private final JLabel statusLabel = new JLabel("서버 주소와 포트를 입력하고 접속해주세요.");
     private final CardLayout cards = new CardLayout();
@@ -34,10 +34,9 @@ public class ConnectionWindow extends JFrame {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(true);
 
-        JPanel panel = ArcadeTheme.backdrop(new BorderLayout(0, 30));
-        panel.setBorder(BorderFactory.createEmptyBorder(36, 40, 30, 40));
-        panel.setPreferredSize(new java.awt.Dimension(720, 620));
-        panel.add(ArcadeTheme.hero(false), BorderLayout.NORTH);
+        JPanel panel = ArcadeTheme.backdrop(new BorderLayout(0, 18));
+        panel.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        panel.add(ArcadeTheme.hero(true), BorderLayout.NORTH);
 
         JPanel center = ArcadeTheme.plain(new BorderLayout(0, 18));
         JPanel fields = new JPanel(new GridBagLayout());
@@ -77,7 +76,12 @@ public class ConnectionWindow extends JFrame {
         footer.add(statusLabel);
         footer.add(ArcadeTheme.label("2 PLAYERS    /    180 SECONDS    /    ONE WINNER", 11, ArcadeTheme.MUTED));
         panel.add(footer, BorderLayout.SOUTH);
-        screens.add(panel, "connect");
+        javax.swing.JScrollPane connectScroll = new javax.swing.JScrollPane(new ConnectViewport(panel));
+        connectScroll.setBorder(BorderFactory.createEmptyBorder());
+        connectScroll.getVerticalScrollBar().setUnitIncrement(20);
+        connectScroll.setPreferredSize(new java.awt.Dimension(720,
+                Math.min(760, panel.getPreferredSize().height + 8)));
+        screens.add(connectScroll, "connect");
         setContentPane(screens);
         getRootPane().setDefaultButton(connectButton);
 
@@ -89,8 +93,39 @@ public class ConnectionWindow extends JFrame {
             }
         });
         pack();
-        setMinimumSize(new java.awt.Dimension(640, 600));
+        fitToScreen();
         setLocationRelativeTo(null);
+    }
+
+    private static JTextField inputField(String value) {
+        return new JTextField(value, 20) {
+            @Override public java.awt.Dimension getMinimumSize() {
+                return new java.awt.Dimension(80, getPreferredSize().height);
+            }
+        };
+    }
+
+    private static final class ConnectViewport extends JPanel implements javax.swing.Scrollable {
+        ConnectViewport(JPanel content) {
+            super(new BorderLayout());
+            add(content, BorderLayout.CENTER);
+        }
+        public java.awt.Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        public int getScrollableUnitIncrement(java.awt.Rectangle r, int orientation, int direction) { return 20; }
+        public int getScrollableBlockIncrement(java.awt.Rectangle r, int orientation, int direction) { return Math.max(20, r.height - 20); }
+        public boolean getScrollableTracksViewportWidth() { return true; }
+        public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
+    private void fitToScreen() {
+        java.awt.Rectangle bounds = getGraphicsConfiguration().getBounds();
+        Insets edges = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
+        int width = Math.max(1, bounds.width - edges.left - edges.right);
+        int height = Math.max(1, bounds.height - edges.top - edges.bottom);
+        setMinimumSize(new java.awt.Dimension(Math.min(480, width), Math.min(400, height)));
+        setSize(Math.min(getWidth(), width), Math.min(getHeight(), height));
+        setLocation(bounds.x + edges.left + (width - getWidth()) / 2,
+                bounds.y + edges.top + (height - getHeight()) / 2);
     }
 
     private void clickConnect() {
@@ -168,8 +203,8 @@ public class ConnectionWindow extends JFrame {
         screens.add(lobby, "lobby");
         cards.show(screens, "lobby");
         getRootPane().setDefaultButton(null);
-        setSize(Math.max(getWidth(), screens.getPreferredSize().width),
-                Math.max(getHeight(), screens.getPreferredSize().height + getInsets().top + getInsets().bottom));
+        pack();
+        fitToScreen();
     }
 
     private void showConnect(String message) {
