@@ -51,6 +51,8 @@ try {
             if ($LASTEXITCODE -ne 0) { throw 'Round result tests failed.' }
             & java @javaOptions '-Djava.awt.headless=true' -ea -cp $testClasspath pacman.server.DetectionTests
             if ($LASTEXITCODE -ne 0) { throw 'Detection tests failed.' }
+            & java @javaOptions -ea -cp $testClasspath pacman.server.DisconnectTests
+            if ($LASTEXITCODE -ne 0) { throw 'Disconnect tests failed.' }
             & java @javaOptions -ea -cp $testClasspath pacman.server.ServerTests
             if ($LASTEXITCODE -ne 0) { throw 'Server tests failed.' }
             & java @javaOptions -ea -cp $testClasspath pacman.client.ConnectionTests

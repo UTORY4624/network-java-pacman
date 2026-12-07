@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 public class PacmanServer implements AutoCloseable {
     private final ServerSocket serverSocket;
     private final GameMap map;
+    private final int readTimeoutMs;
     private final List<ClientSession> clients = new ArrayList<>();
     private volatile boolean closed;
     private int nextPlayerId = 1;
@@ -35,6 +36,12 @@ public class PacmanServer implements AutoCloseable {
     private static final int RESULT_DISPLAY_MS = 3000;
 
     public PacmanServer(String address, int port) throws IOException {
+        this(address, port, 30000);
+    }
+
+    PacmanServer(String address, int port, int readTimeoutMs) throws IOException {
+        if (readTimeoutMs <= 0) throw new IllegalArgumentException("Invalid timeout");
+        this.readTimeoutMs = readTimeoutMs;
         map = GameMap.load();
         serverSocket = new ServerSocket();
         try {
@@ -64,7 +71,7 @@ public class PacmanServer implements AutoCloseable {
                 Socket socket = serverSocket.accept();
                 try {
                     socket.setTcpNoDelay(true);
-                    socket.setSoTimeout(30000);
+                    socket.setSoTimeout(readTimeoutMs);
                     if (!connect(socket)) {
                         String message = Json.encode(error("SERVER_FULL")) + "\n";
                         socket.getOutputStream().write(message.getBytes(StandardCharsets.UTF_8));
@@ -118,7 +125,7 @@ public class PacmanServer implements AutoCloseable {
         } else if (parts.length == 1 && parts[0].equals("PING")) {
             client.send(Json.object("type", "PONG"));
         } else if (parts.length == 1 && parts[0].equals("QUIT")) {
-            client.close();
+            client.close("QUIT");
         } else {
             client.send(error("BAD_COMMAND"));
         }
@@ -253,9 +260,11 @@ public class PacmanServer implements AutoCloseable {
         }
     }
 
-    synchronized void disconnected(ClientSession client) {
+    synchronized void disconnected(ClientSession client, String reason) {
         // 수신이랑 송신 쪽에서 동시에 종료돼도 한 번만 목록에서 빼기
         if (!clients.remove(client)) return;
+        client.role = null;
+        client.ready = false;
         connectionVersion++;
         gameRunning = false;
         gameState = null;
@@ -265,7 +274,7 @@ public class PacmanServer implements AutoCloseable {
             remaining.ready = false;
         }
         if (!closed) {
-            broadcast(Json.object("type", "PLAYER_LEFT", "playerId", client.id));
+            broadcast(Json.object("type", "PLAYER_LEFT", "playerId", client.id, "reason", reason));
             sendLobby();
         }
         System.out.println(client.id + "번 종료 / 현재 " + clients.size() + "명");
@@ -289,7 +298,7 @@ public class PacmanServer implements AutoCloseable {
             System.err.println("서버 소켓 종료 오류 / " + e.getMessage());
         }
         for (ClientSession client : new ArrayList<>(clients)) {
-            client.close();
+            client.close("SERVER_SHUTDOWN");
         }
     }
 
