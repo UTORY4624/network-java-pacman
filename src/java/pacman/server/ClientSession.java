@@ -40,12 +40,15 @@ final class ClientSession {
 
     void send(Object message) {
         // 상대가 계속 못 받으면 연결을 정리하기
-        if (!closed.get() && !outgoing.offer(Json.encode(message))) close();
+        if (!closed.get() && !outgoing.offer(Json.encode(message))) close("SEND_QUEUE_FULL");
+        if (closed.get()) outgoing.clear(); // close와 offer가 겹쳐도 남은 메시지를 보관하지 않는다.
     }
 
     private void readLoop() {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                socket.getInputStream(), StandardCharsets.UTF_8))) {
+        String reason = "CONNECTION_LOST";
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    socket.getInputStream(), StandardCharsets.UTF_8));
             long rateWindow = System.nanoTime();
             int count = 0;
             String line;
@@ -57,9 +60,11 @@ final class ClientSession {
                 server.command(this, line);
                 if (closed.get()) break;
             }
+        } catch (java.net.SocketTimeoutException ignored) {
+            reason = "TIMEOUT";
         } catch (IOException ignored) {
-            // 창을 닫거나 30초 동안 연락이 없으면 아래에서 연결 정리
-        } finally { close(); }
+            // EOF, 통신 오류와 잘못된 입력은 연결 종료로 정리한다.
+        } finally { close(reason); }
     }
 
     private static String readLine(BufferedReader reader) throws IOException {
@@ -81,8 +86,9 @@ final class ClientSession {
     }
 
     private void writeLoop() {
-        try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
-                socket.getOutputStream(), StandardCharsets.UTF_8))) {
+        try {
+            BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
+                    socket.getOutputStream(), StandardCharsets.UTF_8));
             while (!closed.get()) {
                 writer.write(outgoing.take());
                 writer.newLine();
@@ -90,14 +96,17 @@ final class ClientSession {
             }
         } catch (IOException | InterruptedException ignored) {
             // 연결이 끊겼거나 서버를 종료한 경우
-        } finally { close(); }
+        } finally { close("CONNECTION_LOST"); }
     }
 
-    void close() {
+    void close() { close("CONNECTION_LOST"); }
+
+    void close(String reason) {
         // 수신과 송신에서 동시에 오류가 나도 종료 처리는 한 번만 하기
         if (!closed.compareAndSet(false, true)) return;
         try { socket.close(); } catch (IOException ignored) { }
         if (writerThread != null) writerThread.interrupt();
-        server.disconnected(this);
+        outgoing.clear();
+        server.disconnected(this, reason);
     }
 }
