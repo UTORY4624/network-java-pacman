@@ -79,10 +79,24 @@ public class LobbyWindowTests {
 
                 click(second, "연결 해제");
                 expectLabel(second, "연결을 해제했어요.");
-                expectLabel(first, "상대가 연결을 종료했어요.");
+                expectLabel(first, "상대가 게임을 나갔어요.");
                 expectLabel(first, "상대 · 접속 대기");
                 expectLabel(first, "나 · 팩맨 · 준비 전");
                 waitFor(() -> enabled(first, "준비"), "퇴장 후 다시 준비 가능");
+                reconnectAndStart(first, second, 4);
+                closeTransport(second);
+                expectLabel(first, "상대와 연결이 끊겼어요.");
+                expectLabel(first, "나 · 팩맨 · 준비 전");
+                expectLabel(first, "상대 · 접속 대기");
+                waitFor(() -> enabled(second, "접속하기"), "연결이 끊긴 창은 접속 화면으로 복귀");
+                reconnectAndStart(first, second, 5);
+
+                server.close();
+                waitFor(() -> bothShow(first, second, "서버와 연결이 종료됐어요."),
+                        "게임 도중 서버 종료 시 양쪽 접속 화면 복귀");
+                waitFor(() -> enabled(first, "접속하기") && enabled(second, "접속하기"),
+                        "서버 종료 후 접속 버튼 재활성화");
+                System.out.println("PASS / 정상 종료, 연결 단절, 재접속·재준비, 게임 중 서버 종료");
                 System.out.println("PASS / 두 창에서 대기실, 이동, 먹이, 목숨, 파워, 재배치·복귀 및 세 가지 종료 결과");
             } finally {
                 SwingUtilities.invokeAndWait(() -> {
@@ -94,6 +108,31 @@ public class LobbyWindowTests {
                 serverThread.join(3000);
             }
         }
+    }
+
+    private static void reconnectAndStart(ConnectionWindow first, ConnectionWindow second, int round)
+            throws Exception {
+        click(second, "접속하기");
+        waitFor(() -> enabled(second, "유령 선택"), "새 상대 접속");
+        click(second, "유령 선택");
+        expectLabel(first, "상대 · 유령 · 준비 전");
+        click(second, "준비");
+        expectLabel(first, "상대 · 유령 · 준비 완료");
+        expectLabel(first, "나 · 팩맨 · 준비 전");
+        click(first, "준비");
+        waitFor(() -> bothShow(first, second, round + "라운드 게임 시작"), "재접속 후 다음 라운드 시작");
+    }
+
+    private static void closeTransport(ConnectionWindow window) throws Exception {
+        java.lang.reflect.Field field = ConnectionWindow.class.getDeclaredField("connection");
+        field.setAccessible(true);
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                ((ServerConnection) field.get(window)).close();
+            } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     private static void checkGameplay(PacmanServer server, ConnectionWindow first, ConnectionWindow second) throws Exception {

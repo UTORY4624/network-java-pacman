@@ -193,7 +193,7 @@ public class ConnectionWindow extends JFrame {
         if (connection != null) {
             ServerConnection previous = connection;
             connection = null;
-            previous.close();
+            previous.leave();
         }
         showConnect("연결을 해제했어요.");
     }
@@ -211,6 +211,7 @@ public class ConnectionWindow extends JFrame {
         connection = null;
         cards.show(screens, "connect");
         if (lobby != null) {
+            lobby.close();
             screens.remove(lobby);
             lobby = null;
         }
