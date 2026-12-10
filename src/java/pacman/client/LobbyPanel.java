@@ -33,6 +33,7 @@ final class LobbyPanel extends JPanel {
     private final JButton ghost = new JButton("유령 선택");
     private final JButton ready = new JButton("준비");
     private final long playerId;
+    private Long opponentId;
     private String role;
     private boolean readyConfirmed;
     private String pendingRole;
@@ -127,14 +128,19 @@ final class LobbyPanel extends JPanel {
         } else if ("ROUND_RESULT".equals(type)) {
             showResult(message);
         } else if ("PLAYER_LEFT".equals(type)) {
-            board.clear();
+            if (opponentId == null || !opponentId.equals(message.get("playerId"))) return;
+            opponentId = null;
+            close();
             rematch = false;
             opponent.setText("상대 · 접속 대기");
-            notice.setText("상대가 연결을 종료했어요.");
-            readyConfirmed = false;
-            pendingRole = null;
-            readyPending = false;
-            inLobby = false;
+            Object reason = message.get("reason");
+            if ("QUIT".equals(reason)) {
+                notice.setText("상대가 게임을 나갔어요.");
+            } else if (reason == null) {
+                notice.setText("상대가 연결을 종료했어요.");
+            } else {
+                notice.setText("상대와 연결이 끊겼어요.");
+            }
             self.setText(playerLabel("나", role, false));
             cards.show(screens, LOBBY);
             updateButtons();
@@ -146,6 +152,17 @@ final class LobbyPanel extends JPanel {
                     : "요청을 처리하지 못했어요. 다시 시도해 주세요.");
             updateButtons();
         }
+    }
+
+    void close() {
+        board.clear();
+        resultTitle.setText("");
+        resultReason.setText("");
+        readyConfirmed = false;
+        pendingRole = null;
+        readyPending = false;
+        inLobby = false;
+        updateButtons();
     }
 
     private void selectRole(String selected, Consumer<String> send) {
@@ -167,6 +184,8 @@ final class LobbyPanel extends JPanel {
         }
         if (me == null) return;
 
+        Object otherId = other == null ? null : other.get("id");
+        opponentId = otherId instanceof Long ? (Long) otherId : null;
         role = roleOf(me);
         supportsReady = me.get("ready") instanceof Boolean;
         readyConfirmed = Boolean.TRUE.equals(me.get("ready"));

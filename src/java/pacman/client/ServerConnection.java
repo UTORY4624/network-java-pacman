@@ -30,6 +30,7 @@ public class ServerConnection implements AutoCloseable {
         return thread;
     });
     private volatile boolean closed;
+    private volatile boolean leaving;
     private BufferedWriter output;
 
     public void connect(String host, int port, Listener listener) {
@@ -94,12 +95,30 @@ public class ServerConnection implements AutoCloseable {
     }
 
     synchronized void send(String command) {
-        if (closed || output == null) return;
+        if (closed || leaving || output == null) return;
         BufferedWriter writer = output;
         outgoing.execute(() -> write(writer, command));
     }
 
+    synchronized void leave() {
+        if (closed || leaving) return;
+        if (output == null) {
+            close();
+            return;
+        }
+        leaving = true;
+        BufferedWriter writer = output;
+        outgoing.execute(() -> {
+            try {
+                write(writer, "QUIT");
+            } finally {
+                close();
+            }
+        });
+    }
+
     private void write(BufferedWriter writer, String command) {
+        if (closed || (leaving && !"QUIT".equals(command))) return;
         try {
             writer.write(command);
             writer.write('\n');
@@ -113,6 +132,7 @@ public class ServerConnection implements AutoCloseable {
     public synchronized void close() {
         if (closed) return;
         closed = true;
+        output = null;
         outgoing.shutdownNow();
         try {
             socket.close();

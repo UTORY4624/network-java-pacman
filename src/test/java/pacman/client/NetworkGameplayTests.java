@@ -164,6 +164,8 @@ public class NetworkGameplayTests {
         List<String> sent = new ArrayList<>();
         LobbyPanel lobby = new LobbyPanel(1, sent::add, () -> {});
         check(findBinding(lobby, KeyStroke.getKeyStroke("UP")) == null, "lobby has no move binding");
+        receive(lobby, "{\"type\":\"LOBBY\",\"players\":[{\"id\":1,\"role\":\"PACMAN\",\"ready\":true},"
+                + "{\"id\":2,\"role\":\"GHOST\",\"ready\":true}]}");
         receive(lobby, "{\"type\":\"GAME_START\",\"roundId\":1}");
         JComponent board = findBinding(lobby, KeyStroke.getKeyStroke("UP"));
         check(board != null, "gameplay card has arrow bindings");
@@ -196,12 +198,18 @@ public class NetworkGameplayTests {
         receive(lobby, state(1, 3, 10, "RESPAWNING", false));
         press(board, "UP");
         check(sent.size() == 4, "inactive players cannot send movement");
-        receive(lobby, "{\"type\":\"PLAYER_LEFT\",\"playerId\":2}");
+        String departure = "{\"type\":\"PLAYER_LEFT\",\"playerId\":2,\"reason\":\"QUIT\"}";
+        receive(lobby, departure);
+        check(hasLabel(lobby, "상대가 게임을 나갔어요."), "normal departure has its own notice");
         receive(lobby, state(1, 4, 6, "ACTIVE", true));
         press(board, "UP");
         check(sent.size() == 4 && pixel(board, 64, 64) == emptySelf,
                 "player departure clears the board and drops subsequent game state");
 
+        receive(lobby, "{\"type\":\"LOBBY\",\"players\":[{\"id\":1,\"role\":\"PACMAN\",\"ready\":false},"
+                + "{\"id\":3,\"role\":\"GHOST\",\"ready\":false}]}");
+        receive(lobby, departure);
+        check(hasLabel(lobby, "상대 · 유령 · 준비 전"), "duplicate departure cannot remove a replacement player");
         receive(lobby, "{\"type\":\"GAME_START\",\"roundId\":2}");
         receive(lobby, state(2, 1, 6, "ACTIVE", true));
         press(board, "LEFT");
