@@ -8,6 +8,7 @@ public class GameplayTests {
     private static int checks;
 
     public static void main(String[] args) throws Exception {
+        checkPowerPlacement();
         GameState original = new GameState(GameMap.load(), 1, 1, 2);
         original.move(1, "LEFT"); original.advance(10000);
         check(original.pacman.x < original.map.pacmanX, "원본 맵에서 32px 캐릭터 이동");
@@ -119,6 +120,27 @@ public class GameplayTests {
         check(Json.encode(first).contains("\"lives\":2") && Json.encode(first).contains("\"powerRemainingMs\":0"),
                 "팩맨 정보 직렬화");
         System.out.println("PASS / 이동·아이템 판정 테스트 " + checks + "개 통과");
+    }
+
+    private static void checkPowerPlacement() throws Exception {
+        GameMap small = GameMap.read(new StringReader("P;o;.; ; \n ; ; ; ; \n ; ; ; ; \n ; ; ; ;b\n"));
+        GameState nearStart = new GameState(small, 1, 1, 2);
+        for (boolean[] row : nearStart.powerItems) {
+            for (boolean item : row) check(!item, "모든 후보가 시작 위치 근처면 그곳에 배치하지 않음");
+        }
+        GameMap map = GameMap.load();
+        int centerX = map.pacmanX + 2, centerY = map.pacmanY + 2;
+        for (int round = 1; round <= 20; round++) {
+            GameState state = new GameState(map, round, 1, 2);
+            int count = 0;
+            for (int y = 0; y < map.height; y++) for (int x = 0; x < map.width; x++) {
+                if (!state.powerItems[y][x]) continue;
+                count++;
+                int dx = x - centerX, dy = y - centerY;
+                check(dx * dx + dy * dy > 25, "팩맨 시작점에서 5칸 이내 아이템 제외");
+            }
+            check(count == 4, "원본 맵에서는 매 라운드 파워 아이템 4개 유지");
+        }
     }
 
     private static GameState state(String csv) throws Exception {
