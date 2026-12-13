@@ -74,6 +74,7 @@ public class LobbyWindowTests {
                 expectLabel(second, "1라운드 게임 시작");
                 expectLabel(first, "내 역할 · 팩맨");
                 expectLabel(second, "내 역할 · 유령");
+                checkStart(first, second);
                 checkGameplay(server, first, second);
                 checkRoundResults(server, first, second);
 
@@ -84,12 +85,21 @@ public class LobbyWindowTests {
                 expectLabel(first, "나 · 팩맨 · 준비 전");
                 waitFor(() -> enabled(first, "준비"), "퇴장 후 다시 준비 가능");
                 reconnectAndStart(first, second, 4);
+                checkStart(first, second);
+                GameUiScenario.finishRound(server, "TIMEOUT");
+                expectLabel(first, "나  0 : 1  상대");
+                expectLabel(second, "나  1 : 0  상대");
+                click(second, "연결 해제");
+                expectLabel(first, "상대가 게임을 나갔어요.");
+                reconnectAndStart(first, second, 5);
+                waitFor(() -> bothShow(first, second, "3"), "시작 카운트다운 도중 연결 단절");
                 closeTransport(second);
                 expectLabel(first, "상대와 연결이 끊겼어요.");
                 expectLabel(first, "나 · 팩맨 · 준비 전");
                 expectLabel(first, "상대 · 접속 대기");
                 waitFor(() -> enabled(second, "접속하기"), "연결이 끊긴 창은 접속 화면으로 복귀");
-                reconnectAndStart(first, second, 5);
+                reconnectAndStart(first, second, 6);
+                checkStart(first, second);
 
                 server.close();
                 waitFor(() -> bothShow(first, second, "서버와 연결이 종료됐어요."),
@@ -135,6 +145,14 @@ public class LobbyWindowTests {
         });
     }
 
+    private static void checkStart(ConnectionWindow first, ConnectionWindow second) throws Exception {
+        for (String digit : new String[] {"3", "2", "1"}) {
+            waitFor(() -> bothShow(first, second, digit) && bothShow(first, second, "남은 시간 · 03:00"),
+                    "두 창에서 시작 카운트다운 " + digit);
+        }
+        waitFor(() -> bothHide(first, second, "1"), "시작 대기 종료");
+    }
+
     private static void checkGameplay(PacmanServer server, ConnectionWindow first, ConnectionWindow second) throws Exception {
         GameUiScenario.clearPowerItems(server);
         JComponent[] boards = new JComponent[2];
@@ -158,6 +176,8 @@ public class LobbyWindowTests {
                     && colors[0] != colors[1];
         }, "both clients receive the initial server positions");
 
+        expectLabel(first, "남은 먹이 · 180/180");
+        SwingUtilities.invokeAndWait(() -> check(label(second, "남은 먹이 · 180/180") == null, "유령 먹이 개수 숨김"));
         int leftOfPacman = centerX - 18;
         int rightOfGhost = centerX + 18;
         // The leftward route crosses the pellet at (24,46).
@@ -181,11 +201,13 @@ public class LobbyWindowTests {
                 && NetworkGameplayTests.pixel(boards[1], pelletX, pelletY) != background,
                 "Pacman sees collected food while the distant Ghost retains its last view");
 
-        GameUiScenario.placeAtDetectionDistance(server, 5);
-        waitFor(() -> matchesBoth(boards, centerX + 40, pacmanY, colors[1])
-                && matchesBoth(boards, centerX, pacmanY, colors[0]), "both clients reveal opponents at five tiles");
-        GameUiScenario.placeAtDetectionDistance(server, 6);
-        waitFor(() -> NetworkGameplayTests.pixel(boards[0], centerX + 40, pacmanY) != colors[1]
+        SwingUtilities.invokeAndWait(() -> check(label(first, "남은 먹이 · 180/180") == null,
+                "일반 먹이를 먹은 뒤 남은 개수 감소"));
+        GameUiScenario.placeAtDetectionDistance(server, 10);
+        waitFor(() -> matchesBoth(boards, centerX + 80, pacmanY, colors[1])
+                && matchesBoth(boards, centerX, pacmanY, colors[0]), "both clients reveal opponents at ten tiles");
+        GameUiScenario.placeAtDetectionDistance(server, 11);
+        waitFor(() -> NetworkGameplayTests.pixel(boards[0], centerX + 80, pacmanY) != colors[1]
                 && NetworkGameplayTests.pixel(boards[1], centerX, pacmanY) != colors[0], "leaving range clears previous opponent pixels");
 
         GameUiScenario.placePlayersInContact(server);
@@ -241,6 +263,8 @@ public class LobbyWindowTests {
             throws Exception {
         String[] reasons = {"ALL_PELLETS", "NO_LIVES", "TIMEOUT"};
         String[] labels = {"일반 먹이 수집 완료", "팩맨 목숨 소진", "시간 초과"};
+        String[] firstScores = {"나  1 : 0  상대", "나  2 : 0  상대", "나  2 : 1  상대"};
+        String[] secondScores = {"나  0 : 1  상대", "나  0 : 2  상대", "나  1 : 2  상대"};
         for (int i = 0; i < reasons.length; i++) {
             long round = i + 1;
             String firstResult = i < 2 ? "승리" : "패배";
@@ -254,6 +278,8 @@ public class LobbyWindowTests {
                 check(boards[0] != null && boards[1] != null, "두 게임 화면이 열림");
             });
 
+            String firstScore = firstScores[i];
+            String secondScore = secondScores[i];
             GameUiScenario.finishRound(server, reasons[i]);
             waitFor(() -> bothShow(first, second, reasonLabel), "양쪽에 동일한 종료 사유 표시");
             SwingUtilities.invokeAndWait(() -> {
@@ -266,6 +292,10 @@ public class LobbyWindowTests {
                     LobbyPanel lobby = (LobbyPanel) SwingUtilities.getAncestorOfClass(LobbyPanel.class, board);
                     lobby.receive(ServerJson.parse(repeated));
                 }
+                check(label(first, firstScore) != null && label(second, secondScore) != null,
+                        "중복 결과에도 양쪽 전적이 한 번만 누적됨");
+                check(label(first, round % 2 == 1 ? "다음 역할 · 유령" : "다음 역할 · 팩맨") != null,
+                        "결과 화면에서 다음 역할 안내");
                 check(bothShow(first, second, reasonLabel)
                         && label(first, firstResult) != null && label(second, secondResult) != null, "중복 결과가 화면을 바꾸지 않음");
             });
@@ -307,6 +337,8 @@ public class LobbyWindowTests {
         expectLabel(first, "내 역할 · " + firstRole);
         expectLabel(second, "내 역할 · " + secondRole);
         ConnectionWindow pacman = round % 2 == 0 ? second : first;
+        checkStart(first, second);
+        expectLabel(pacman, "남은 먹이 · 180/180");
         waitFor(() -> label(pacman, "팩맨 목숨 · 2") != null
                 && bothShow(first, second, "남은 시간 · 03:00"), "목숨과 시간 초기화");
         SwingUtilities.invokeAndWait(() -> {
@@ -329,7 +361,7 @@ public class LobbyWindowTests {
             int pelletColor = NetworkGameplayTests.pixel(boards[0], pelletX, pelletY);
             check(pelletColor != boards[0].getBackground().getRGB()
                     && matchesBoth(boards, pelletX, pelletY, pelletColor), "양쪽 먹이 초기화");
-            check(bothHide(first, second, "라운드 결과"), "이전 결과 화면 숨김");
+            check(bothHide(first, second, (round - 1) + "라운드 결과"), "이전 결과 화면 숨김");
         });
         System.out.println("PASS / " + round + "라운드 재대결: 역할 교대, 양측 준비, 이벤트, 위치·먹이·목숨·시간 초기화");
     }
@@ -360,7 +392,7 @@ public class LobbyWindowTests {
     }
 
     private static void waitFor(BooleanSupplier condition, String description) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         AtomicBoolean found = new AtomicBoolean();
         while (System.nanoTime() < deadline) {
             SwingUtilities.invokeAndWait(() -> found.set(condition.getAsBoolean()));

@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** 실제 TCP 연결을 유지한 채 결과 1회 전송 -> 3초 -> 역할 교대 -> 재준비를 반복한다. */
+/** 실제 TCP 연결을 유지한 채 결과 1회 전송 -> 5초 -> 역할 교대 -> 재준비를 반복한다. */
 public class RematchTests {
     private static int checks;
 
@@ -30,6 +30,8 @@ public class RematchTests {
             check(initial.contains("\"sequence\":1"), "첫 초기 상태");
 
             for (int round = 1; round <= 3; round++) {
+                first.await("\"phase\":\"PLAYING\"");
+                second.await("\"phase\":\"PLAYING\"");
                 GameState ended;
                 synchronized (server) {
                     ended = server.getGameState();
@@ -57,6 +59,11 @@ public class RematchTests {
                 String reason = round == 1 ? "NO_LIVES" : round == 2 ? "ALL_PELLETS" : "TIMEOUT";
                 check(a.equals(b) && a.contains("\"reason\":\"" + reason + "\"")
                         && a.contains("\"roundId\":" + round), "양측 동일 결과");
+                // 2번 사용자가 유령 → 팩맨 → 유령으로 연속 승리한다.
+                int pacmanWins = round == 2 ? 2 : 0;
+                int ghostWins = round == 2 ? 0 : round;
+                check(a.contains("\"pacmanWins\":" + pacmanWins) && a.contains("\"ghostWins\":" + ghostWins),
+                        "역할 교대 후에도 같은 사용자에게 승리 누적");
                 String frozen;
                 synchronized (server) { frozen = Json.encode(ended.snapshot(ended.pacman.id)); }
                 for (String cmd : new String[] {"MOVE LEFT", "READY", "ROLE PACMAN"}) {
@@ -90,7 +97,7 @@ public class RematchTests {
                 synchronized (server) {
                     GameState next = server.getGameState();
                     check(next != ended && next.result() == null && next.lives == 2
-                            && next.powerRemainingMs == 0 && "PLAYING".equals(next.phase), "결과·목숨·효과 초기화");
+                            && next.powerRemainingMs == 0 && "COUNTDOWN".equals(next.phase), "결과·목숨·효과 초기화");
                     check(next.pacman.id == (round % 2 == 1 ? 2 : 1), "교대한 역할로 새 상태 생성");
                     check(next.pacman.x == next.map.pacmanX && next.pacman.y == next.map.pacmanY
                             && next.ghost.x == next.map.ghostX && next.ghost.y == next.map.ghostY, "양측 위치 초기화");
@@ -103,13 +110,15 @@ public class RematchTests {
                     check(next.snapshot(next.pacman.id).get("opponent") == null, "초기 탐지 상태 복원");
                 }
             }
-            // RESULT 중 상대 종료는 3초 뒤 교대 작업을 취소해야 한다.
+            // RESULT 중 상대 종료는 5초 뒤 교대 작업을 취소해야 한다.
+            first.await("\"phase\":\"PLAYING\"");
+            second.await("\"phase\":\"PLAYING\"");
             synchronized (server) { server.getGameState().remainingMs = 1; }
             first.resultAfterFinalState(); second.resultAfterFinalState();
             second.send("QUIT");
             first.await("PLAYER_LEFT"); first.await("LOBBY");
             check(server.getGameState() == null, "결과 대기 중 퇴장 정리");
-            first.quiet(3200);
+            first.quiet(5200);
             first.send("PING");
             check(first.await("PONG").contains("PONG"), "취소된 교대 타이머가 연결에 영향 없음");
         } finally {

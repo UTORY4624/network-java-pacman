@@ -10,7 +10,9 @@ final class GameState {
     static final int INITIAL_LIVES = 2;
     private static final int POWER_START_EXCLUSION_RADIUS = 5;
     static final int ROUND_TIME_MS = 180000;
-    static final int DETECTION_RADIUS = 5;
+    static final int DETECTION_RADIUS = 10;
+    private static final int FOOD_RADIUS = 5;
+    private int startRemainingMs;
     final GameMap map;
     final int bodySize;
     final int roundId;
@@ -58,6 +60,11 @@ final class GameState {
         }
     }
 
+    void startCountdown() {
+        phase = "COUNTDOWN";
+        startRemainingMs = 3000;
+    }
+
     PlayerState player(long id) {
         if (pacman.id == id) return pacman;
         if (ghost.id == id) return ghost;
@@ -81,6 +88,17 @@ final class GameState {
     // 반환값은 수집·접촉·대기 종료 등 즉시 전송할 변화가 있었는지 나타낸다.
     boolean advance(int elapsedMs) {
         boolean changed = false;
+        // 카운트다운에 사용한 시간은 경기 시간에서 빼지 않는다.
+        if (startRemainingMs > 0) {
+            if (elapsedMs < startRemainingMs) {
+                startRemainingMs -= elapsedMs;
+                return false;
+            }
+            elapsedMs -= startRemainingMs;
+            startRemainingMs = 0;
+            phase = "PLAYING";
+            changed = true;
+        }
         for (int i = 0; i < elapsedMs && "PLAYING".equals(phase)
                 && lives > 0 && remainingMs > 0; i++) {
             if ("RESPAWNING".equals(pacman.status)) {
@@ -236,15 +254,17 @@ final class GameState {
         long dy = (long) self.y - opponent.y;
         boolean visible = dx * dx + dy * dy <= DETECTION_RADIUS * DETECTION_RADIUS;
         if (self == ghost) {
+            int offset = bodySize == 1 ? 0 : 1;
             for (int y = 0; y < map.height; y++) for (int x = 0; x < map.width; x++) {
-                long fx = x + 1L - (ghost.x + bodySize / 2);
-                long fy = y + 1L - (ghost.y + bodySize / 2);
-                if (fx * fx + fy * fy <= DETECTION_RADIUS * DETECTION_RADIUS)
+                long fx = x + offset - (ghost.x + bodySize / 2);
+                long fy = y + offset - (ghost.y + bodySize / 2);
+                if (fx * fx + fy * fy <= FOOD_RADIUS * FOOD_RADIUS)
                     ghostPellets[y][x] = pellets[y][x];
             }
         }
         int respawnSeconds = "RESPAWNING".equals(pacman.status) ? (pacman.waitRemainingMs + 999) / 1000 : 0;
         return Json.object("type", "GAME_STATE", "roundId", roundId, "sequence", sequence,
+                "startSeconds", (startRemainingMs + 999) / 1000,
                 "respawnSeconds", respawnSeconds,
                 "phase", phase, "remainingMs", remainingMs, "self", playerData(self),
                 "opponent", visible ? playerData(opponent) : null,

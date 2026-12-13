@@ -47,6 +47,7 @@ public class GameStateTests {
         check(count(next.pellets) == 180 && count(next.powerItems) == 4
                 && count(first.pellets) == 179 && count(first.powerItems) == 0, "라운드별 먹이 배열 분리");
         check(map.tileAt(2, 2) == '.' && map.tileAt(2, 6) == 'o', "원본 맵 보존");
+        checkStartCountdown(map);
         checkHiddenFood();
         checkBufferedTurn();
         for (int trial = 0; trial < 20; trial++) {
@@ -72,12 +73,30 @@ public class GameStateTests {
         System.out.println("PASS / 서버 게임 상태 테스트 " + checks + "개 통과");
     }
 
+    private static void checkStartCountdown(GameMap map) {
+        GameState game = new GameState(map, 1, 7, 9);
+        game.startCountdown();
+        for (int seconds = 3; seconds > 0; seconds--) {
+            check(Integer.valueOf(seconds).equals(game.snapshot(7).get("startSeconds"))
+                    && Integer.valueOf(seconds).equals(game.snapshot(9).get("startSeconds")), "두 사용자 시작 시간 일치");
+            check(!game.move(7, "LEFT") && !game.move(9, "RIGHT"), "시작 대기 중 이동 거절");
+            game.advance(1000);
+        }
+        check(game.remainingMs == 180000 && game.pacman.requestedDirection == null
+                && game.ghost.requestedDirection == null, "시작 전 시간과 입력 유지");
+        check("PLAYING".equals(game.phase) && game.move(7, "LEFT"), "카운트다운 종료 후 새 입력 허용");
+        game.advance(100);
+        check(game.remainingMs == 179900 && game.pacman.x == map.pacmanX - 1, "출발 후 시간 차감과 이동");
+    }
+
     private static void checkHiddenFood() throws Exception {
         GameState s = new GameState(GameMap.read(new StringReader("P;.; ; ; ; ; ; ; ; ; ; ;b\n")), 1, 1, 2, 1);
         String initial = Json.encode(s.snapshot(2).get("food"));
         s.pellets[0][1] = false;
         check(initial.equals(Json.encode(s.snapshot(2).get("food"))), "먼 곳에서 먹어도 유령 정보 불변");
-        s.ghost.x = 2;
+        s.ghost.x = 7;
+        check(initial.equals(Json.encode(s.snapshot(2).get("food"))), "먹이 변화는 6칸에서 숨김");
+        s.ghost.x = 6;
         String near = Json.encode(s.snapshot(2).get("food"));
         check(!initial.equals(near), "접근한 뒤 먹이 변화 확인");
         s.ghost.x = 12;

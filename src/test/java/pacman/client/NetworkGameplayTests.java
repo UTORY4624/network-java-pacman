@@ -101,6 +101,8 @@ public class NetworkGameplayTests {
                     "pellets are visible and power items stay hidden");
         }
 
+        check(hasLabel(pacman, "남은 먹이 · 1/1") && !hasLabel(ghost, "남은 먹이 · 1/1"),
+                "only Pacman sees the pellet count");
         String poweredPacman = player(1, "PACMAN", 6, "ACTIVE", ",\"lives\":2,\"powerRemainingMs\":4100");
         String returningGhost = player(2, "GHOST", 16, "RETURNING", "");
         receive(pacman, gameState(1, 2, 179000, poweredPacman, returningGhost, noFood));
@@ -111,6 +113,7 @@ public class NetworkGameplayTests {
             check(hasLabel(clients[i], "파워 · 5초") && hasLabel(clients[i], "유령 복귀 대기 중"),
                     "both clients show the server power and return status");
         }
+        check(hasLabel(pacman, "남은 먹이 · 0/1"), "pellet count updates");
         press(boards[1], "UP");
         press(boards[0], "LEFT");
         check(sent.equals(Arrays.asList("MOVE LEFT")), "returning ghost waits while Pacman can still move");
@@ -175,7 +178,13 @@ public class NetworkGameplayTests {
 
         int emptySelf = pixel(board, 64, 64);
         int emptyOpponent = pixel(board, 144, 64);
-        receive(lobby, state(1, 1, 6, "ACTIVE", true));
+        String countdown = state(1, 1, 6, "ACTIVE", true)
+                .replace("\"phase\":\"PLAYING\"", "\"phase\":\"COUNTDOWN\",\"startSeconds\":3");
+        receive(lobby, countdown);
+        press(board, "LEFT");
+        check(sent.isEmpty() && hasLabel(lobby, "3"), "start countdown blocks client movement");
+        receive(lobby, state(1, 2, 6, "ACTIVE", true));
+        check(!hasLabel(lobby, "3"), "countdown ends when play starts");
         int self = pixel(board, 64, 64);
         int opponent = pixel(board, 144, 64);
         check(self != emptySelf && opponent != emptyOpponent && self != opponent,
@@ -187,7 +196,7 @@ public class NetworkGameplayTests {
 
         receive(lobby, state(2, 2, 6, "ACTIVE", false));
         check(pixel(board, 144, 64) == opponent, "another round cannot alter the current view");
-        receive(lobby, state(1, 2, 10, "ACTIVE", false));
+        receive(lobby, state(1, 3, 10, "ACTIVE", false));
         check(pixel(board, 64, 64) == emptySelf && pixel(board, 96, 64) == self,
                 "only the server state moves the local character");
         check(pixel(board, 144, 64) == emptyOpponent, "null opponent removes the old position");
@@ -195,13 +204,13 @@ public class NetworkGameplayTests {
         check(pixel(board, 144, 64) == emptyOpponent && pixel(board, 96, 64) == self,
                 "stale state cannot restore old positions");
 
-        receive(lobby, state(1, 3, 10, "RESPAWNING", false));
+        receive(lobby, state(1, 4, 10, "RESPAWNING", false));
         press(board, "UP");
         check(sent.size() == 4, "inactive players cannot send movement");
         String departure = "{\"type\":\"PLAYER_LEFT\",\"playerId\":2,\"reason\":\"QUIT\"}";
         receive(lobby, departure);
         check(hasLabel(lobby, "상대가 게임을 나갔어요."), "normal departure has its own notice");
-        receive(lobby, state(1, 4, 6, "ACTIVE", true));
+        receive(lobby, state(1, 5, 6, "ACTIVE", true));
         press(board, "UP");
         check(sent.size() == 4 && pixel(board, 64, 64) == emptySelf,
                 "player departure clears the board and drops subsequent game state");

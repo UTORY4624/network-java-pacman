@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | 역할 `role` | `PACMAN`, `GHOST`, `null` | 아직 역할을 고르지 않았으면 `null` |
 | 방향 `direction` | `UP`, `DOWN`, `LEFT`, `RIGHT` | 서버가 실제 이동에 적용한 방향 |
-| 라운드 상태 `phase` | `LOBBY`, `PLAYING`, `RESULT` | 대기·진행·결과 화면 상태 |
+| 라운드 상태 `phase` | `LOBBY`, `COUNTDOWN`, `PLAYING`, `RESULT` | 대기·시작 준비·진행·결과 화면 상태 |
 | 캐릭터 상태 `status` | `ACTIVE`, `RESPAWNING`, `RETURNING` | 일반 이동·팩맨 재배치 대기·유령 복귀 대기 |
 | 승자 `winner` | `PACMAN`, `GHOST` | 라운드가 끝났을 때만 사용 |
 | 종료 이유 `reason` | `ALL_PELLETS`, `NO_LIVES`, `TIMEOUT` | 팩맨 먹이 완료·팩맨 목숨 소진·시간 초과 |
@@ -72,7 +72,7 @@ PING
 서로 다른 역할의 두 사용자가 모두 준비하면 서버는 한 번만 `GAME_START`를 보낸다. 이후 바로 첫 `GAME_STATE`를 보낸다.
 
 ```json
-{"type":"GAME_START","roundId":1,"phase":"PLAYING","remainingMs":180000,"players":[{"id":1,"role":"PACMAN","ready":true},{"id":2,"role":"GHOST","ready":true}]}
+{"type":"GAME_START","roundId":1,"phase":"COUNTDOWN","remainingMs":180000,"players":[{"id":1,"role":"PACMAN","ready":true},{"id":2,"role":"GHOST","ready":true}]}
 ```
 
 `players`에는 시작한 두 사용자의 `id`, `role`, `ready` 상태를 넣는다. 클라이언트는 이 목록에서 본인의 역할과 상대 역할을 다시 확인할 수 있다.
@@ -82,21 +82,22 @@ PING
 서버는 첫 구현 기준으로 게임 중 100ms마다, 그리고 시작·재배치·파워 획득·접촉처럼 중요한 상태가 바뀐 직후 `GAME_STATE`를 보낸다. `sequence`는 같은 `roundId` 안에서 1씩 증가한다. 클라이언트는 이전 번호보다 작은 상태를 받으면 표시하지 않는다. 전송 주기는 두 PC 플레이 테스트 후 조정할 수 있다.
 
 ```json
-{"type":"GAME_STATE","roundId":1,"sequence":17,"phase":"PLAYING","remainingMs":178300,"self":{"id":1,"role":"PACMAN","x":10,"y":8,"direction":"LEFT","status":"ACTIVE","lives":2,"powerRemainingMs":0},"opponent":null,"food":{"pellets":[[1,1],[2,1]],"powerItems":[]}}
+{"type":"GAME_STATE","roundId":1,"sequence":17,"phase":"PLAYING","startSeconds":0,"respawnSeconds":0,"remainingMs":178300,"self":{"id":1,"role":"PACMAN","x":10,"y":8,"direction":"LEFT","status":"ACTIVE","lives":2,"powerRemainingMs":0},"opponent":null,"food":{"pellets":[[1,1],[2,1]],"powerItems":[]}}
 ```
 
 - `self`에는 받는 사용자의 위치와 상태를 항상 넣는다.
-- `opponent`는 상대가 탐지 거리 5칸 이하일 때만 넣는다. 보일 때는 `id`, `role`, `x`, `y`, `direction`, `status`를 넣는다. 상대가 팩맨이면 `lives`, `powerRemainingMs`도 넣는다. 범위 밖이면 `null`로 보내며, 상대 좌표를 이전 값으로 남기지 않는다.
+- `opponent`는 상대가 탐지 거리 10칸 이하일 때만 넣는다. 보일 때는 `id`, `role`, `x`, `y`, `direction`, `status`를 넣는다. 상대가 팩맨이면 `lives`, `powerRemainingMs`도 넣는다. 범위 밖이면 `null`로 보내며, 상대 좌표를 이전 값으로 남기지 않는다.
 - `food.pellets`는 팩맨에게 현재 전체 먹이, 유령에게 마지막으로 확인한 먹이를 전달한다. 유령 주변 반경 5칸 안의 먹이만 실제 상태로 갱신하고 범위 밖은 이전 정보를 유지한다. 라운드 시작 시에는 25% 줄인 초기 먹이 배치(180개)를 기억한다.
 - `food.powerItems`는 숨은 아이템의 위치 노출을 막기 위해 항상 빈 배열이다. 서버는 매 라운드 도달 가능한 통로에 4개를 무작위 배치하고 획득 여부를 판정한다.
 - `lives`와 `powerRemainingMs`는 팩맨 상태에서 사용한다. 유령에는 넣지 않는다.
+- `startSeconds`는 첫 경기와 재대결의 시작 대기 중 3, 2, 1을 순서대로 전달한다. 서버는 이때 `MOVE`를 거절하고 경기 시간과 판정을 멈춘다. `PLAYING`으로 전환하면 0을 보내고 이동을 허용한다. 대기 중 상대가 나가면 즉시 대기실로 복귀한다.
 - `respawnSeconds`는 팩맨 재배치 중 양쪽 클라이언트에 동일하게 보내는 남은 초(3, 2, 1)이며 그 외에는 0이다. 상대 표시 여부와 관계없이 전달한다.
 - `status`가 `RESPAWNING`이면 팩맨 재배치 3초, `RETURNING`이면 유령 복귀 3초를 뜻한다. 자세한 시간 처리 규칙은 게임 규칙 문서를 따른다.
 
 상대가 보이는 상태의 예시는 아래와 같다.
 
 ```json
-{"type":"GAME_STATE","roundId":1,"sequence":18,"phase":"PLAYING","remainingMs":178200,"self":{"id":1,"role":"PACMAN","x":10,"y":8,"direction":"LEFT","status":"ACTIVE","lives":2,"powerRemainingMs":0},"opponent":{"id":2,"role":"GHOST","x":12,"y":8,"direction":"UP","status":"ACTIVE"},"food":{"pellets":[[1,1],[2,1]],"powerItems":[]}}
+{"type":"GAME_STATE","roundId":1,"sequence":18,"phase":"PLAYING","startSeconds":0,"respawnSeconds":0,"remainingMs":178200,"self":{"id":1,"role":"PACMAN","x":10,"y":8,"direction":"LEFT","status":"ACTIVE","lives":2,"powerRemainingMs":0},"opponent":{"id":2,"role":"GHOST","x":12,"y":8,"direction":"UP","status":"ACTIVE"},"food":{"pellets":[[1,1],[2,1]],"powerItems":[]}}
 ```
 
 ### 결과와 재대결
@@ -104,10 +105,12 @@ PING
 라운드가 끝나면 서버는 두 사용자에게 `ROUND_RESULT`를 보낸다.
 
 ```json
-{"type":"ROUND_RESULT","roundId":1,"phase":"RESULT","winner":"GHOST","reason":"NO_LIVES"}
+{"type":"ROUND_RESULT","roundId":1,"phase":"RESULT","winner":"GHOST","reason":"NO_LIVES","pacmanWins":0,"ghostWins":1}
 ```
 
-`ROUND_RESULT`를 보낸 뒤 서버는 3초 동안 `RESULT` 상태를 유지한다. 이 시간에는 역할을 바꾸거나 `LOBBY`를 보내지 않는다. 3초가 지나면 연결은 유지한 채 역할을 자동으로 교대하고 두 사용자의 `ready`를 `false`로 바꾼 뒤 `LOBBY`를 보낸다. 클라이언트는 이 순서로 받은 `LOBBY`에서 결과 화면을 닫고 다음 라운드 대기 화면으로 바꾼다.
+`pacmanWins`와 `ghostWins`는 이번 판에 각각 팩맨과 유령을 맡은 사용자의 누적 승수다. 서버는 승자에게 한 번만 1승을 추가하고, 클라이언트는 본인 역할에 맞춰 나와 상대 순으로 표시한다. 역할 교대 시 승수는 각 사용자에게 유지되며 연결이 끊기면 초기화한다.
+
+`ROUND_RESULT`를 보낸 뒤 서버는 5초 동안 `RESULT` 상태를 유지한다. 이 시간에는 역할을 바꾸거나 `LOBBY`를 보내지 않는다. 5초가 지나면 연결은 유지한 채 역할을 자동으로 교대하고 두 사용자의 `ready`를 `false`로 바꾼 뒤 `LOBBY`를 보낸다. 클라이언트는 이 순서로 받은 `LOBBY`에서 결과 화면을 닫고 다음 라운드 대기 화면으로 바꾼다.
 
 두 사용자가 새 역할로 다시 `READY`를 보내면 그때 위치·먹이·목숨·시간·파워 상태·이전 이동 입력을 초기화한다. 초기화가 끝난 뒤 다음 `GAME_START`와 첫 `GAME_STATE`를 보낸다. 이렇게 하면 결과 화면이 `ROUND_RESULT` 직후 바로 닫히지 않고, 다음 라운드 상태도 양쪽 준비가 끝난 뒤에만 만들어진다.
 
@@ -174,7 +177,7 @@ TCP에서는 아래 두 경우가 모두 가능하다.
 
 ### #16 탐지 적용 이후 상태
 
-`MOVE`와 사용자별 `GAME_STATE`를 구현했다. #16부터 상대와의 직선거리가 5칸 이하일 때만 `opponent`를 보내고, 초과하면 명시적으로 `null`을 보낸다. 좌표 차이의 제곱 합이 25 이하인지 검사하므로 (3,4) 차이는 보이고 (4,4) 차이는 보이지 않는다. 벽·파워 효과·재배치 여부는 탐지 조건을 바꾸지 않는다. `self`, `food`, `remainingMs`, `sequence`는 계속 전달한다. #18·#20부터 마지막 `GAME_STATE` 뒤 동일 `ROUND_RESULT`를 양측에 한 번 전송하고 3초 뒤 역할을 교대한다. 결과 대기 중에는 상태 갱신·방향 입력·역할 변경·준비를 막는다. 이후 두 사용자가 다시 준비하면 새 라운드를 초기화한다. 상세한 구현 및 검토 방법은 [서버 이동·판정 안내](server-gameplay.md)를 참고한다.
+`MOVE`와 사용자별 `GAME_STATE`를 구현했다. 상대와의 직선거리가 10칸 이하일 때만 `opponent`를 보내고, 초과하면 명시적으로 `null`을 보낸다. 좌표 차이의 제곱 합이 100 이하인지 검사하므로 (6,8) 차이는 보이고 (8,8) 차이는 보이지 않는다. 벽·파워 효과·재배치 여부는 탐지 조건을 바꾸지 않는다. `self`, `food`, `remainingMs`, `sequence`는 계속 전달한다. #18·#20부터 마지막 `GAME_STATE` 뒤 동일 `ROUND_RESULT`를 양측에 한 번 전송하고 5초 뒤 역할을 교대한다. 결과 대기 중에는 상태 갱신·방향 입력·역할 변경·준비를 막는다. 이후 두 사용자가 다시 준비하면 새 라운드를 초기화한다. 상세한 구현 및 검토 방법은 [서버 이동·판정 안내](server-gameplay.md)를 참고한다.
 
 - #7은 `WELCOME`, `LOBBY`, `PLAYER_LEFT`, `PING`·`PONG`, `SERVER_FULL`을 먼저 구현한다.
 - #9와 #10은 `ROLE`, `READY`, `GAME_START`와 대기 화면을 구현한다.

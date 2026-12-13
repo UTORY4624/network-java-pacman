@@ -33,7 +33,7 @@ public class PacmanServer implements AutoCloseable {
     });
     private int stateElapsedMs;
     private int resultElapsedMs;
-    private static final int RESULT_DISPLAY_MS = 3000;
+    private static final int RESULT_DISPLAY_MS = 5000;
 
     public PacmanServer(String address, int port) throws IOException {
         this(address, port, 30000);
@@ -184,6 +184,7 @@ public class PacmanServer implements AutoCloseable {
         long pacmanId = "PACMAN".equals(first.role) ? first.id : second.id;
         long ghostId = "GHOST".equals(first.role) ? first.id : second.id;
         gameState = new GameState(map, roundId, pacmanId, ghostId);
+        gameState.startCountdown();
         stateElapsedMs = 0;
         resultElapsedMs = 0;
         broadcast(Json.object("type", "GAME_START", "roundId", roundId,
@@ -196,7 +197,6 @@ public class PacmanServer implements AutoCloseable {
         if (closed || gameState == null) return;
         GameState state = gameState;
         if (state.result() != null) {
-            // 종료한 틱의 남은 시간을 쓰지 않고 결과 전송 다음 틱부터 3초를 센다.
             resultElapsedMs += 10;
             if (resultElapsedMs >= RESULT_DISPLAY_MS) prepareRematch();
             return;
@@ -210,8 +210,20 @@ public class PacmanServer implements AutoCloseable {
         // sendGameState 중 송신 실패/퇴장으로 라운드가 중단될 수 있다.
         if (gameState == state && state.result() != null) {
             resultElapsedMs = 0;
-            broadcast(state.result().message(state.roundId));
+            sendResult(state);
         }
+    }
+
+    private void sendResult(GameState state) {
+        // 승수는 접속한 사용자에게 쌓고, 결과에는 이번 판의 역할 기준으로 담는다.
+        RoundResult result = state.result();
+        Map<String, Object> message = result.message(state.roundId);
+        for (ClientSession client : clients) {
+            if (result.winner.equals(client.role)) client.wins++;
+            String key = "PACMAN".equals(client.role) ? "pacmanWins" : "ghostWins";
+            message.put(key, client.wins);
+        }
+        broadcast(message);
     }
 
     private void prepareRematch() {
@@ -265,6 +277,7 @@ public class PacmanServer implements AutoCloseable {
         if (!clients.remove(client)) return;
         client.role = null;
         client.ready = false;
+        client.wins = 0;
         connectionVersion++;
         gameRunning = false;
         gameState = null;
@@ -272,6 +285,7 @@ public class PacmanServer implements AutoCloseable {
         for (ClientSession remaining : clients) {
             // 상대가 나가면 새 상대와 다시 준비하도록 하기
             remaining.ready = false;
+            remaining.wins = 0;
         }
         if (!closed) {
             broadcast(Json.object("type", "PLAYER_LEFT", "playerId", client.id, "reason", reason));
