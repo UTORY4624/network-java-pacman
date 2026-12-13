@@ -16,6 +16,7 @@ final class ClientSession {
     String role;
     // 준비 버튼 눌렀는지 표시
     boolean ready;
+    int wins;
     private final Socket socket;
     private final PacmanServer server;
     private final BlockingQueue<String> outgoing = new ArrayBlockingQueue<>(64);

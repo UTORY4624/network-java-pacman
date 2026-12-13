@@ -12,7 +12,7 @@ public class DisconnectTests {
     private static int checks;
 
     public static void main(String[] args) throws Exception {
-        for (String phase : new String[] {"LOBBY", "PLAYING", "RESULT"}) {
+        for (String phase : new String[] {"LOBBY", "COUNTDOWN", "PLAYING", "RESULT"}) {
             for (String mode : new String[] {"QUIT", "EOF", "RESET"}) scenario(phase, mode);
         }
         timeout();
@@ -30,6 +30,10 @@ public class DisconnectTests {
                 leaving.send("READY");
                 survivor.await("\"type\":\"GAME_START\"");
                 leaving.await("\"type\":\"GAME_START\"");
+            }
+            if ("PLAYING".equals(phase) || "RESULT".equals(phase)) {
+                survivor.await("\"phase\":\"PLAYING\"");
+                leaving.await("\"phase\":\"PLAYING\"");
             }
             GameState old;
             ClientSession departed;
@@ -56,13 +60,14 @@ public class DisconnectTests {
             int frozenTime;
             synchronized (f.server) {
                 check(f.server.getGameState() == null && sessions(f.server).size() == 1, "라운드 및 인원 정리");
+                check(sessions(f.server).get(0).wins == 0, "상대가 떠나면 누적 전적 초기화");
                 check(departed.role == null && !departed.ready, "종료 역할·준비 해제");
                 check(((BlockingQueue<?>) field(departed, "outgoing")).isEmpty(), "종료 송신 큐 비움");
                 check(((Socket) field(departed, "socket")).isClosed(), "서버측 소켓 닫힘");
                 frozenTime = old == null ? 0 : old.remainingMs;
             }
             departed.close(); // 중복 정리가 이벤트/결과를 다시 보내지 않아야 함
-            survivor.quiet("RESULT".equals(phase) ? 3200 : 180);
+            survivor.quiet("RESULT".equals(phase) ? 5200 : 180);
             synchronized (f.server) {
                 check(old == null || old.remainingMs == frozenTime, "이전 라운드 갱신 중지");
                 check(f.server.getGameState() == null, "결과 교대 타이머 취소");
@@ -179,7 +184,7 @@ public class DisconnectTests {
             return line;
         }
         String await(String token) throws IOException {
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(7);
             while (System.nanoTime() < deadline) { String line = next(); if (line.contains(token)) return line; }
             throw new AssertionError("Missing: " + token);
         }

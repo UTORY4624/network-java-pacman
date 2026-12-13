@@ -2,6 +2,9 @@ package pacman.client;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.GridLayout;
 import java.util.List;
 import java.util.Map;
@@ -26,9 +29,12 @@ final class LobbyPanel extends JPanel {
     private final JLabel gameTitle = new JLabel();
     private final JLabel gameRole = new JLabel();
     private final NetworkGamePanel board;
-    private final JPanel result = new JPanel(new BorderLayout());
-    private final JLabel resultTitle = new JLabel();
-    private final JLabel resultReason = new JLabel();
+    private final JPanel result = ArcadeTheme.plain(new GridBagLayout());
+    private final JLabel resultRound = ArcadeTheme.label("", 16, ArcadeTheme.CYAN);
+    private final JLabel resultTitle = ArcadeTheme.label("", 48, ArcadeTheme.YELLOW);
+    private final JLabel resultReason = ArcadeTheme.label("", 16, ArcadeTheme.TEXT);
+    private final JLabel score = ArcadeTheme.label("", 24, ArcadeTheme.TEXT);
+    private final JLabel nextRole = ArcadeTheme.label("", 16, ArcadeTheme.MUTED);
     private final JButton pacman = new JButton("팩맨 선택");
     private final JButton ghost = new JButton("유령 선택");
     private final JButton ready = new JButton("준비");
@@ -81,15 +87,17 @@ final class LobbyPanel extends JPanel {
         game.add(board, BorderLayout.CENTER);
         screens.add(game, PLAYING);
 
-        JPanel resultLabels = new JPanel(new GridLayout(0, 1, 0, 8));
-        resultLabels.add(new JLabel("라운드 결과"));
-        resultLabels.add(resultTitle);
-        resultLabels.add(resultReason);
-        result.add(resultLabels, BorderLayout.NORTH);
+        JPanel resultLabels = ArcadeTheme.plain(new GridBagLayout());
+        GridBagConstraints row = new GridBagConstraints();
+        row.gridx = 0;
+        row.insets = new Insets(5, 0, 5, 0);
+        for (JLabel label : new JLabel[] {resultRound, resultTitle, resultReason, score, nextRole}) {
+            resultLabels.add(label, row);
+        }
+        result.add(resultLabels);
         screens.add(result, RESULT);
         screens.setOpaque(false);
         ArcadeTheme.style(game);
-        ArcadeTheme.style(result);
         gameTitle.setFont(new java.awt.Font(java.awt.Font.DIALOG, java.awt.Font.BOLD, 22));
         gameTitle.setForeground(ArcadeTheme.YELLOW);
         add(screens, BorderLayout.CENTER);
@@ -226,7 +234,7 @@ final class LobbyPanel extends JPanel {
         updateButtons();
         gameTitle.setText(message.get("roundId") + "라운드 게임 시작");
         gameRole.setText("내 역할 · " + roleLabel(role));
-        notice.setText("서버에서 게임 시작을 알렸어요.");
+        notice.setText("조작 방법 · 방향키로 이동");
         cards.show(screens, PLAYING);
     }
 
@@ -236,9 +244,21 @@ final class LobbyPanel extends JPanel {
         Object winner = message.get("winner");
         if (role == null || (!"PACMAN".equals(winner) && !"GHOST".equals(winner))) return;
 
-        resultTitle.setText(role.equals(winner) ? "승리" : "패배");
+        boolean won = role.equals(winner);
+        boolean isPacman = "PACMAN".equals(role);
+        resultRound.setText(message.get("roundId") + "라운드 결과");
+        resultTitle.setText(won ? "승리" : "패배");
+        resultTitle.setForeground(won ? ArcadeTheme.YELLOW : ArcadeTheme.PINK);
+        Object mine = message.get(isPacman ? "pacmanWins" : "ghostWins");
+        Object theirs = message.get(isPacman ? "ghostWins" : "pacmanWins");
+        if (mine instanceof Long && theirs instanceof Long) {
+            score.setText("나  " + mine + " : " + theirs + "  상대");
+        } else {
+            score.setText("");
+        }
+        nextRole.setText("다음 역할 · " + (isPacman ? "유령" : "팩맨"));
         resultReason.setText("종료 사유 · " + resultReasonLabel(message.get("reason")));
-        notice.setText("라운드가 종료됐어요.");
+        notice.setText("잠시 후 재대결 대기실로 이동합니다.");
         cards.show(screens, RESULT);
     }
 

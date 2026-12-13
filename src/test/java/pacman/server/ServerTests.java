@@ -72,6 +72,14 @@ public class ServerTests {
             check(second.reader.readLine().contains("\"self\":{\"id\":2"), "두 번째 사용자 전용 상태");
             String periodic = first.reader.readLine();
             check(periodic.contains("GAME_STATE") && periodic.contains("\"sequence\":2"), "주기적 상태 전송, 시작 중복 없음");
+            check(initial.contains("\"phase\":\"COUNTDOWN\"") && initial.contains("\"startSeconds\":3"),
+                    "양쪽 준비 후 시작 대기");
+            first.send("MOVE LEFT");
+            first.await("INVALID_PHASE");
+            check(periodic.contains("\"remainingMs\":180000"), "시작 대기 중 시간 유지");
+            first.await("\"phase\":\"PLAYING\"");
+            second.await("\"phase\":\"PLAYING\"");
+            first.await("\"remainingMs\":179");
             first.send("ROLE GHOST");
             synchronized (server) {
                 GameState state = server.getGameState();
@@ -108,16 +116,16 @@ public class ServerTests {
                 server.getGameState().ghost.requestedDirection = null;
             }
 
-            // 실제 TCP 출력으로 경계 진입/이탈을 확인. (3,4)는 직선거리 5칸이다.
+            // 실제 TCP 출력으로 경계 진입/이탈을 확인. (6,8)은 직선거리 10칸이다.
             synchronized (server) {
                 GameState state = server.getGameState();
                 state.pacman.x = 10; state.pacman.y = 10;
-                state.ghost.x = 13; state.ghost.y = 14;
+                state.ghost.x = 16; state.ghost.y = 18;
             }
-            check(first.await("\"opponent\":{\"id\":2").contains("\"x\":13,\"y\":14"), "TCP 팩맨 탐지 진입");
+            check(first.await("\"opponent\":{\"id\":2").contains("\"x\":16,\"y\":18"), "TCP 팩맨 탐지 진입");
             check(second.await("\"opponent\":{\"id\":1").contains("\"x\":10,\"y\":10"), "TCP 유령 탐지 진입");
             synchronized (server) {
-                server.getGameState().ghost.x = 14; // sqrt(32) > 5
+                server.getGameState().ghost.x = 17; // sqrt(113) > 10
                 server.getGameState().powerRemainingMs = 5000;
             }
             check(first.await("\"opponent\":null").contains("\"self\":{\"id\":1"), "TCP 파워 중 상대 숨김과 self 유지");
@@ -210,7 +218,7 @@ public class ServerTests {
         }
 
         String await(String expected) throws IOException {
-            long deadline = System.nanoTime() + 3_000_000_000L;
+            long deadline = System.nanoTime() + 6_000_000_000L;
             while (System.nanoTime() < deadline) {
                 String message = reader.readLine();
                 if (message == null) throw new AssertionError("응답 전에 연결 종료 / " + expected);

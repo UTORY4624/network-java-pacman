@@ -9,8 +9,8 @@ public class DetectionTests {
     public static void main(String[] args) throws Exception {
         GameState state = new GameState(GameMap.load(), 1, 7, 9);
         state.pacman.x = 10; state.pacman.y = 10;
-        int[][] cases = {{0, 0, 1}, {5, 0, 1}, {0, -5, 1}, {3, 4, 1},
-                {-3, -4, 1}, {6, 0, 0}, {0, 6, 0}, {4, 4, 0}, {5, 1, 0}};
+        int[][] cases = {{0, 0, 1}, {10, 0, 1}, {0, -10, 1}, {6, 8, 1},
+                {-6, -8, 1}, {11, 0, 0}, {0, 11, 0}, {8, 8, 0}, {10, 1, 0}};
         for (int[] test : cases) {
             state.ghost.x = 10 + test[0]; state.ghost.y = 10 + test[1];
             check((state.snapshot(7).get("opponent") != null) == (test[2] == 1), "팩맨 직선거리 경계");
@@ -20,7 +20,7 @@ public class DetectionTests {
         Map<String, Object> visible = state.snapshot(7);
         check(visible.get("opponent").equals(state.snapshot(9).get("self")), "탐지된 상대 정보 일치");
         Object food = visible.get("food"), self = visible.get("self");
-        state.ghost.x = 16; state.ghost.y = 10;
+        state.ghost.x = 21; state.ghost.y = 10;
         Map<String, Object> hidden = state.snapshot(7);
         check(hidden.containsKey("opponent") && hidden.get("opponent") == null, "범위 이탈 시 명시적 null");
         check(Json.encode(hidden).contains("\"opponent\":null")
@@ -32,10 +32,10 @@ public class DetectionTests {
         state.powerRemainingMs = 5000;
         check(state.snapshot(7).get("opponent") == null && state.snapshot(9).get("opponent") == null,
                 "파워 효과 중에도 범위 밖 상대 숨김");
-        state.ghost.x = 15;
+        state.ghost.x = 20;
         check(state.snapshot(7).get("opponent") != null && state.snapshot(9).get("opponent") != null,
                 "파워 효과 중 경계 재진입");
-        state.ghost.x = 16;
+        state.ghost.x = 21;
         check(state.snapshot(7).get("opponent") == null, "재이탈 시 이전 좌표 제거");
         check(visible.get("opponent") != null, "기존 스냅샷에 이후 상태를 덮어쓰지 않음");
         GameMap wall = GameMap.read(new StringReader("P; ;x; ;b;\n"));

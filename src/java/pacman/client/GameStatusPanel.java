@@ -12,6 +12,8 @@ final class GameStatusPanel extends JPanel {
     private final JLabel clock = new JLabel();
     private final JLabel lives = new JLabel();
     private final JLabel power = new JLabel();
+    private final JLabel food = new JLabel();
+    private int initialPellets = -1;
     private final JLabel notice = new JLabel();
 
     GameStatusPanel() {
@@ -21,21 +23,33 @@ final class GameStatusPanel extends JPanel {
         metrics.add(lives);
         metrics.add(power);
         add(metrics);
-        add(notice);
+        JPanel details = new JPanel(new FlowLayout(FlowLayout.LEADING, 12, 0));
+        details.add(food);
+        details.add(notice);
+        add(details);
         clear();
     }
 
     void clear() {
+        initialPellets = -1;
+        food.setVisible(false);
         clock.setText("남은 시간 · —");
         lives.setVisible(false);
         power.setVisible(false);
         notice.setText(" ");
     }
 
-    void update(Object remainingMs, Map<?, ?> self, Map<?, ?> opponent) {
+    void update(Object remainingMs, Map<?, ?> self, Map<?, ?> opponent, int pellets) {
         clock.setText("남은 시간 · " + (remainingMs instanceof Long ? formatClock((Long) remainingMs) : "—"));
 
-        Map<?, ?> pacman = "PACMAN".equals(self.get("role")) ? self : opponent;
+        boolean isPacman = "PACMAN".equals(self.get("role"));
+        food.setVisible(isPacman);
+        if (isPacman) {
+            if (initialPellets < 0) initialPellets = pellets;
+            food.setText("남은 먹이 · " + pellets + "/" + initialPellets);
+        }
+
+        Map<?, ?> pacman = isPacman ? self : opponent;
         Object remainingLives = pacman == null ? null : pacman.get("lives");
         Object powerRemainingMs = pacman == null ? null : pacman.get("powerRemainingMs");
         lives.setVisible(remainingLives instanceof Long);
