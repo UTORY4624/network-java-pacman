@@ -1,13 +1,10 @@
-# 승패·재대결 작업 상태
+# 승패와 재대결 확인 방법
 
-2026-11-26: #18의 GameState/PacmanServer 연결 및 #20의 3초 결과 대기·역할 교대·재준비를 구현했다.
+두 창에서 같은 라운드의 승패와 종료 이유를 확인한다. 결과 화면은 5초 동안 유지되고 이후 두 사용자의 역할이 바뀐다. 누적 승수는 사용자를 따라가며, 양쪽이 **재대결 준비**를 눌러야 새 판이 시작된다.
 
 - 상세 동작: [서버 게임 진행 안내](server-gameplay.md)
 - 프로토콜: [통신 규약](protocol.md)
 - 핵심 경계: RoundResultTests, RoundLifecycleTests
 - 실제 TCP 및 반복 재대결: RematchTests
-- 기존 이동/파워 테스트의 작은 맵은 승패로 일찍 끝나지 않도록 별도 일반 먹이를 추가했다.
-- 실행: `./server.ps1 -Task test`, `./server.ps1 -Task test-ui`, `./server.ps1 -Task build`
-- GitHub Actions는 Java 21에서 위 검사와 원본 전체 소스 컴파일을 수행한다.
-- 로컬 실행은 Windows sandbox 초기화 오류로 불가능했다. 실제 통과 여부는 PR의 최신 커밋 체크 결과로 확인한다.
-- 결과 안내 UI(#19), 재대결 안내 UI(#21), 실제 PC 두 대 검증(#24)은 이 서버 작업과 별도다.
+- 결과 화면과 재대결 대기실 확인은 `LobbyWindowTests`에서 진행한다.
+- 명령과 실행 순서는 [실행 안내](server-connection.md)를 참고한다.

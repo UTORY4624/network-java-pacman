@@ -3,7 +3,7 @@ package pacman.server;
 import java.io.StringReader;
 import java.util.Map;
 
-/** #18 판정 우선순위 검사. 실제 게임 루프/소켓 연동 검사는 후속 작업이다. */
+/** #18 판정 우선순위 검사. 게임 진행은 RoundLifecycleTests에서, 소켓 통신은 RematchTests에서 검사한다. */
 public class RoundResultTests {
     private static int checks;
 
