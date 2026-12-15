@@ -50,6 +50,8 @@ public class LobbyWindowTests {
                 expectLabel(first, "나 · 팩맨 · 준비 전");
                 expectLabel(second, "상대 · 팩맨 · 준비 전");
 
+                click(second, "소리 끄기");
+                waitFor(() -> enabled(second, "소리 켜기") && enabled(first, "소리 끄기"), "창별 음소거");
                 click(second, "팩맨 선택");
                 expectLabel(second, "상대가 이미 선택한 역할이에요. 다른 역할을 선택해 주세요.");
                 click(second, "유령 선택");
@@ -75,8 +77,12 @@ public class LobbyWindowTests {
                 expectLabel(first, "내 역할 · 팩맨");
                 expectLabel(second, "내 역할 · 유령");
                 checkStart(first, second);
+                click(second, "소리 켜기");
+                waitFor(() -> enabled(second, "소리 끄기"), "게임 중 소리 켜기");
                 checkGameplay(server, first, second);
+                click(second, "소리 끄기");
                 checkRoundResults(server, first, second);
+                waitFor(() -> enabled(second, "소리 켜기"), "재대결 뒤에도 음소거 유지");
 
                 click(second, "연결 해제");
                 expectLabel(second, "연결을 해제했어요.");
@@ -84,7 +90,10 @@ public class LobbyWindowTests {
                 expectLabel(first, "상대 · 접속 대기");
                 expectLabel(first, "나 · 팩맨 · 준비 전");
                 waitFor(() -> enabled(first, "준비"), "퇴장 후 다시 준비 가능");
+                waitFor(() -> enabled(second, "소리 켜기"), "접속 화면 복귀 후에도 음소거 유지");
                 reconnectAndStart(first, second, 4);
+                click(second, "소리 켜기");
+                System.out.println("PASS / 두 창 독립 음소거, 경기 중 전환, 재대결·재접속");
                 checkStart(first, second);
                 GameUiScenario.finishRound(server, "TIMEOUT");
                 expectLabel(first, "나  0 : 1  상대");

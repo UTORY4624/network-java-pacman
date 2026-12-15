@@ -37,6 +37,11 @@ final class NetworkGamePanel extends JPanel {
     private static final Color GHOST = new Color(237, 85, 111);
 
     private final long playerId;
+    private final Consumer<String> play;
+    private int lastSeconds;
+    private int ghostCaughtCount;
+    private int powerPickupCount;
+    private boolean secondEat;
     private final List<String[]> map = loadMap();
     private final GameStatusPanel status = new GameStatusPanel();
     private final JLabel countdown = new JLabel();
@@ -51,7 +56,8 @@ final class NetworkGamePanel extends JPanel {
     private List<Point> pellets = Collections.emptyList();
     private List<Point> powerItems = Collections.emptyList();
 
-    NetworkGamePanel(long playerId, Consumer<String> send) {
+    NetworkGamePanel(long playerId, Consumer<String> send, Consumer<String> play) {
+        this.play = play;
         this.playerId = playerId;
         setBackground(new Color(15, 19, 35));
         setPreferredSize(map.isEmpty() ? new Dimension(448, 496)
@@ -98,6 +104,10 @@ final class NetworkGamePanel extends JPanel {
     void clear() {
         roundId = null;
         sequence = 0;
+        lastSeconds = 0;
+        ghostCaughtCount = 0;
+        powerPickupCount = 0;
+        secondEat = false;
         canMove = false;
         countdown.setVisible(false);
         selfMotion.clear(); opponentMotion.clear();
@@ -131,6 +141,7 @@ final class NetworkGamePanel extends JPanel {
         if (nextSelf == null) return;
 
         sequence = (Long) receivedSequence;
+        Player previousSelf = self;
         self = nextSelf;
         Object receivedOpponent = message.get("opponent");
         Map<?, ?> opponentData = receivedOpponent instanceof Map<?, ?> ? (Map<?, ?>) receivedOpponent : null;
@@ -140,6 +151,7 @@ final class NetworkGamePanel extends JPanel {
         opponentMotion.update(opponent, now);
         Object food = message.get("food");
         Map<?, ?> foodData = food instanceof Map<?, ?> ? (Map<?, ?>) food : Collections.emptyMap();
+        int previousFood = pellets.size();
         pellets = foodPositions(foodData.get("pellets"));
         powerItems = foodPositions(foodData.get("powerItems"));
         status.update(message.get("remainingMs"), selfData, opponentData, pellets.size());
@@ -152,11 +164,46 @@ final class NetworkGamePanel extends JPanel {
         boolean showCountdown = seconds instanceof Long && (Long) seconds > 0;
         if (showCountdown) countdown.setText(seconds.toString());
         countdown.setVisible(showCountdown);
+        playChanges(message, previousSelf, previousFood, showCountdown ? ((Long) seconds).intValue() : 0);
         canMove = "PLAYING".equals(message.get("phase")) && "ACTIVE".equals(selfData.get("status"))
                 && !Long.valueOf(0).equals(message.get("remainingMs"))
                 && !Long.valueOf(0).equals(selfData.get("lives"))
                 && (opponentData == null || !Long.valueOf(0).equals(opponentData.get("lives")));
         repaint();
+    }
+
+    // 같은 상태가 여러 번 도착해도 값이 바뀐 순간에만 재생한다.
+    private void playChanges(Map<String, Object> message, Player previous, int previousFood, int seconds) {
+        if ("RESULT".equals(message.get("phase"))) return; // 마지막 판정은 승패음으로 알린다.
+
+        if (seconds != lastSeconds) {
+            if (lastSeconds == 0 && "RESPAWNING".equals(self.status)) play.accept("pacman_caught");
+            play.accept(seconds > 0 ? "countdown" : "start");
+            lastSeconds = seconds;
+        }
+
+        int caught = count(message.get("ghostCaughtCount"));
+        if (caught > ghostCaughtCount) play.accept("ghost_caught");
+        ghostCaughtCount = caught;
+
+        // 유령 화면의 먹이는 가까워질 때도 줄어든다. 팩맨의 화면에서만 소리를 낸다.
+        if (!PACMAN.equals(self.color)) return;
+        int pickups = count(message.get("powerPickupCount"));
+        if (pickups > powerPickupCount) {
+            play.accept("power");
+        } else if (previous != null && previous.powered && !self.powered) {
+            play.accept("power_end");
+        }
+        powerPickupCount = pickups;
+
+        if (pellets.size() < previousFood) {
+            play.accept(secondEat ? "eat2" : "eat1");
+            secondEat = !secondEat;
+        }
+    }
+
+    private static int count(Object value) {
+        return value instanceof Number ? ((Number) value).intValue() : 0;
     }
 
     @Override

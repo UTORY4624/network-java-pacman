@@ -64,6 +64,8 @@ public class GameplayTests {
         s.advance(200);
         check(s.lives == 2 && "RETURNING".equals(s.ghost.status), "파워 접촉은 유령 포획");
         check(s.ghost.x == s.ghost.startX && s.ghost.waitRemainingMs == 3000, "유령 시작 위치 복귀");
+        check(Integer.valueOf(1).equals(s.snapshot(1).get("ghostCaughtCount"))
+                && Integer.valueOf(1).equals(s.snapshot(2).get("ghostCaughtCount")), "양쪽에 포획 횟수 전달");
         check(!s.move(2, "LEFT"), "복귀 대기 중 입력 저장 금지");
         int time = s.remainingMs, power = s.powerRemainingMs;
         s.advance(2999);
@@ -79,6 +81,8 @@ public class GameplayTests {
         s = state("P;o;o; ;b\n.;x;x;x;x\n");
         s.move(1, "RIGHT"); s.advance(200);
         check(s.powerRemainingMs == 5000 && !s.powerItems[0][1] && !s.powerItems[0][2], "재획득은 5초로 갱신");
+        check(Integer.valueOf(2).equals(s.snapshot(1).get("powerPickupCount"))
+                && !s.snapshot(2).containsKey("powerPickupCount"), "파워 획득 횟수는 팩맨에게만 전달");
 
         s = state("P;.;b\n.;x;x\n");
         s.move(1, "RIGHT"); s.advance(200);

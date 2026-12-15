@@ -27,6 +27,9 @@ try {
     # Eclipse처럼 실행 파일에도 맵을 넣어서 어느 폴더에서 실행해도 읽히게 하기
     New-Item -ItemType Directory -Force (Join-Path $classes 'level') | Out-Null
     Copy-Item -LiteralPath 'src/resources/level/level.csv' -Destination (Join-Path $classes 'level/level.csv')
+    if ($folder -ne 'server') {
+        Copy-Item -LiteralPath 'src/resources/sound' -Destination (Join-Path $classes 'sound') -Recurse
+    }
     if ($Task -eq 'build' -or $Task -eq 'run') {
         & jar cfe $jarPath pacman.server.PacmanServer -C $classes .
         if ($LASTEXITCODE -ne 0) { throw 'JAR creation failed.' }
