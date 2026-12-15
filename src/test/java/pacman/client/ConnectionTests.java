@@ -47,7 +47,7 @@ public class ConnectionTests {
             check(b.connected.await(3, TimeUnit.SECONDS), "두 번째 접속 성공 알림");
             third.connect("127.0.0.1", port, c);
             check(c.closed.await(3, TimeUnit.SECONDS), "정원 초과 연결 종료");
-            check(c.connected.getCount() == 1 && c.message.contains("두 명"), "정원 초과를 성공으로 표시하지 않기");
+            check(c.connected.getCount() == 1 && c.message.equals("접속 인원이 가득 찼습니다. (2/2)"), "정원 초과를 성공으로 표시하지 않기");
             server.close();
             check(a.closed.await(3, TimeUnit.SECONDS) && b.closed.await(3, TimeUnit.SECONDS), "서버 종료 알림");
         } finally {
@@ -125,7 +125,7 @@ public class ConnectionTests {
             Result result = new Result();
             client.connect("127.0.0.1", server.getLocalPort(), result);
             check(result.closed.await(3, TimeUnit.SECONDS), "필드 순서가 다른 정원 초과 응답");
-            check(result.connected.getCount() == 1 && result.message.contains("두 명"), "오류 코드로 정원 초과 확인");
+            check(result.connected.getCount() == 1 && result.message.equals("접속 인원이 가득 찼습니다. (2/2)"), "오류 코드로 정원 초과 확인");
             peer.join(3000);
         }
     }

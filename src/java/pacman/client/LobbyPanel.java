@@ -25,7 +25,7 @@ final class LobbyPanel extends JPanel {
     private final JLabel lobbyTitle = new JLabel("역할 선택과 준비");
     private final JLabel self = new JLabel("나 · 역할 미선택");
     private final JLabel opponent = new JLabel("상대 · 접속 대기");
-    private final JLabel notice = new JLabel("대기실 정보를 받는 중이에요.");
+    private final JLabel notice = new JLabel("대기실 불러오는 중...");
     private final JLabel gameTitle = new JLabel();
     private final JLabel gameRole = new JLabel();
     private final NetworkGamePanel board;
@@ -46,6 +46,7 @@ final class LobbyPanel extends JPanel {
     private boolean readyConfirmed;
     private String pendingRole;
     private boolean readyPending;
+    private boolean firstLobby = true;
     private boolean inLobby;
     private boolean rematch;
     private boolean supportsReady;
@@ -55,16 +56,23 @@ final class LobbyPanel extends JPanel {
     }
 
     LobbyPanel(long playerId, Consumer<String> send, Runnable disconnect, Consumer<String> play) {
-        super(new BorderLayout(0, 20));
+        super(new BorderLayout(0, 14));
         this.play = play;
         setBackground(ArcadeTheme.BG);
         this.playerId = playerId;
         board = new NetworkGamePanel(playerId, send, play);
-        setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
+        setBorder(BorderFactory.createEmptyBorder(14, 24, 14, 24));
 
-        JPanel lobby = ArcadeTheme.plain(new BorderLayout(0, 20));
-        JPanel headingCopy = ArcadeTheme.plain(new BorderLayout(0, 18));
-        headingCopy.add(ArcadeTheme.hero(true), BorderLayout.NORTH);
+        JPanel hero = ArcadeTheme.hero();
+        JPanel lobby = new JPanel(new BorderLayout(0, 12)) {
+            @Override public void doLayout() {
+                hero.setVisible(getHeight() >= 500);
+                super.doLayout();
+            }
+        };
+        lobby.setOpaque(false);
+        JPanel headingCopy = ArcadeTheme.plain(new BorderLayout(0, 14));
+        headingCopy.add(hero, BorderLayout.NORTH);
         lobbyTitle.setFont(new java.awt.Font(java.awt.Font.DIALOG, java.awt.Font.BOLD, 18));
         lobbyTitle.setForeground(ArcadeTheme.TEXT);
         headingCopy.add(lobbyTitle, BorderLayout.SOUTH);
@@ -73,13 +81,13 @@ final class LobbyPanel extends JPanel {
         choices.add(ArcadeTheme.roleCard(pacman, false));
         choices.add(ArcadeTheme.roleCard(ghost, true));
         lobby.add(choices, BorderLayout.CENTER);
-        JPanel players = ArcadeTheme.plain(new GridLayout(0, 1, 0, 12));
+        JPanel players = ArcadeTheme.plain(new BorderLayout(0, 8));
         self.setForeground(ArcadeTheme.YELLOW);
         opponent.setForeground(ArcadeTheme.CYAN);
-        players.add(self);
-        players.add(opponent);
+        players.add(self, BorderLayout.NORTH);
+        players.add(opponent, BorderLayout.CENTER);
         ArcadeTheme.button(ready, ArcadeTheme.CYAN);
-        players.add(ready);
+        players.add(ready, BorderLayout.SOUTH);
         lobby.add(players, BorderLayout.SOUTH);
         screens.add(lobby, LOBBY);
 
@@ -125,7 +133,7 @@ final class LobbyPanel extends JPanel {
         ready.addActionListener(event -> {
             play.accept("click");
             readyPending = true;
-            notice.setText("준비 상태를 보내는 중이에요.");
+            notice.setText("준비 요청 중...");
             updateButtons();
             send.accept("READY");
         });
@@ -156,11 +164,11 @@ final class LobbyPanel extends JPanel {
             opponent.setText("상대 · 접속 대기");
             Object reason = message.get("reason");
             if ("QUIT".equals(reason)) {
-                notice.setText("상대가 게임을 나갔어요.");
+                notice.setText("상대방이 퇴장했습니다.");
             } else if (reason == null) {
-                notice.setText("상대가 연결을 종료했어요.");
+                notice.setText("상대방이 연결을 종료했습니다.");
             } else {
-                notice.setText("상대와 연결이 끊겼어요.");
+                notice.setText("상대방과의 연결이 끊어졌습니다.");
             }
             self.setText(playerLabel("나", role, false));
             cards.show(screens, LOBBY);
@@ -169,8 +177,8 @@ final class LobbyPanel extends JPanel {
             pendingRole = null;
             readyPending = false;
             notice.setText("ROLE_TAKEN".equals(message.get("code"))
-                    ? "상대가 이미 선택한 역할이에요. 다른 역할을 선택해 주세요."
-                    : "요청을 처리하지 못했어요. 다시 시도해 주세요.");
+                    ? "상대방이 이미 선택한 역할입니다."
+                    : "요청을 처리할 수 없습니다.");
             updateButtons();
         }
     }
@@ -189,7 +197,7 @@ final class LobbyPanel extends JPanel {
     private void selectRole(String selected, Consumer<String> send) {
         play.accept("click");
         pendingRole = selected;
-        notice.setText("역할 선택을 보내는 중이에요.");
+        notice.setText("역할 선택 중...");
         updateButtons();
         send.accept("ROLE " + selected);
     }
@@ -207,6 +215,12 @@ final class LobbyPanel extends JPanel {
         if (me == null) return;
 
         Object otherId = other == null ? null : other.get("id");
+        // 첫 접속이나 빈자리에 새 상대가 들어왔을 때만 이전 안내를 지운다.
+        boolean joined = opponentId == null && otherId != null;
+        if (firstLobby || (joined && pendingRole == null && !readyPending)) {
+            notice.setText(" ");
+            firstLobby = false;
+        }
         opponentId = otherId instanceof Long ? (Long) otherId : null;
         role = roleOf(me);
         supportsReady = me.get("ready") instanceof Boolean;
@@ -217,20 +231,17 @@ final class LobbyPanel extends JPanel {
 
         if (role != null && role.equals(pendingRole)) {
             pendingRole = null;
-            notice.setText(supportsReady ? "준비 버튼을 눌러 주세요." : "서버에서 준비 기능을 아직 지원하지 않아요.");
+            notice.setText(supportsReady ? "준비 대기 중" : "서버에서 준비 기능을 지원하지 않습니다.");
         }
         if (readyConfirmed && readyPending) {
             readyPending = false;
-            notice.setText("상대가 준비하면 게임을 시작해요.");
-        }
-        if (!inLobby && "대기실 정보를 받는 중이에요.".equals(notice.getText())) {
-            notice.setText("역할을 선택해 주세요.");
+            notice.setText("상대방 준비 대기 중");
         }
         if (result.isVisible()) {
             rematch = true;
             resultTitle.setText("");
             resultReason.setText("");
-            notice.setText("역할이 교대됐어요. 재대결을 준비해 주세요.");
+            notice.setText("역할 교대 완료");
         }
         board.clear();
         inLobby = true;
@@ -246,7 +257,7 @@ final class LobbyPanel extends JPanel {
         pendingRole = null;
         readyPending = false;
         updateButtons();
-        gameTitle.setText(message.get("roundId") + "라운드 게임 시작");
+        gameTitle.setText(message.get("roundId") + "라운드");
         gameRole.setText("내 역할 · " + roleLabel(role));
         notice.setText("조작 방법 · 방향키로 이동");
         cards.show(screens, PLAYING);

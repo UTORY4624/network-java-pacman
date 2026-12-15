@@ -36,22 +36,28 @@ public class ConnectionWindowTests {
                 button = find(window, JButton.class).stream()
                         .filter(b -> "접속하기".equals(b.getText())).findFirst().get();
                 checkLayout();
+                fields.get(0).setText(" ");
+                button.doClick();
+            });
+            waitFor("서버 주소가 필요합니다.");
+            SwingUtilities.invokeAndWait(() -> {
+                fields.get(0).setText("127.0.0.1");
                 fields.get(1).setText("invalid");
                 button.doClick();
             });
-            waitFor("포트는 1~65535 사이 숫자로 입력해주세요.");
+            waitFor("포트 번호는 1~65535 사이여야 합니다.");
             SwingUtilities.invokeAndWait(() -> {
                 fields.get(1).setText(Integer.toString(server.getPort()));
                 button.doClick();
             });
-            waitFor("서버에 접속했어요.");
+            waitFor("서버 접속 완료");
             SwingUtilities.invokeAndWait(() -> {
                 if (!button.getText().equals("연결 해제") || fields.get(0).isEnabled()) {
                     throw new AssertionError("접속 후 버튼과 입력 상태");
                 }
                 button.doClick();
             });
-            waitFor("연결을 해제했어요.");
+            waitFor("연결 해제 완료");
             SwingUtilities.invokeAndWait(() -> {
                 if (!button.getText().equals("접속하기") || !fields.get(0).isEnabled()) {
                     throw new AssertionError("연결 해제 후 입력 상태");
@@ -61,7 +67,7 @@ public class ConnectionWindowTests {
                 button.doClick();
             });
             // 취소 직후 다시 눌렀을 때 이전 응답이 화면을 덮지 않는지 확인
-            waitFor("서버에 접속했어요.");
+            waitFor("서버 접속 완료");
             if (args.length == 1) {
                 SwingUtilities.invokeAndWait(() -> {
                     try {
@@ -77,7 +83,7 @@ public class ConnectionWindowTests {
                 });
             }
             server.close();
-            waitFor("서버와 연결이 종료됐어요.");
+            waitFor("서버 연결이 종료되었습니다.");
             SwingUtilities.invokeAndWait(() -> {
                 if (!button.getText().equals("접속하기") || !fields.get(1).isEnabled()) {
                     throw new AssertionError("서버 종료 후 재접속 가능 상태");

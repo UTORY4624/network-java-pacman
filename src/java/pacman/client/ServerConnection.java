@@ -41,7 +41,7 @@ public class ServerConnection implements AutoCloseable {
     }
 
     private void receive(String host, int port, Listener listener) {
-        String message = "서버와 연결이 종료됐어요.";
+        String message = "서버 연결이 종료되었습니다.";
         try {
             socket.connect(new InetSocketAddress(host, port), 3000);
             socket.setSoTimeout(15000);
@@ -56,11 +56,11 @@ public class ServerConnection implements AutoCloseable {
             Map<String, Object> welcome = firstMessage == null ? null : ServerJson.parse(firstMessage);
             Object type = welcome == null ? null : welcome.get("type");
             if ("ERROR".equals(type) && "SERVER_FULL".equals(welcome.get("code"))) {
-                message = "이미 두 명이 접속 중이에요. 잠시 후 다시 시도해주세요.";
+                message = "접속 인원이 가득 찼습니다. (2/2)";
                 return;
             }
             if (!"WELCOME".equals(type) || !(welcome.get("playerId") instanceof Long)) {
-                message = "팩맨 서버의 접속 응답을 확인할 수 없어요.";
+                message = "서버의 접속 응답을 확인할 수 없습니다.";
                 return;
             }
 
@@ -79,15 +79,15 @@ public class ServerConnection implements AutoCloseable {
                 if (!"PONG".equals(response.get("type"))) listener.messageReceived(response);
             }
         } catch (IllegalArgumentException e) {
-            message = "팩맨 서버의 접속 응답을 확인할 수 없어요.";
+            message = "서버의 접속 응답을 확인할 수 없습니다.";
         } catch (UnknownHostException e) {
-            message = "서버 주소를 찾을 수 없어요. 주소를 확인해주세요.";
+            message = "서버 주소를 찾을 수 없습니다.";
         } catch (ConnectException e) {
-            message = "접속하지 못했어요. 서버 실행 여부와 포트를 확인해주세요.";
+            message = "접속 실패. 서버 실행 상태와 포트 번호를 확인하십시오.";
         } catch (SocketTimeoutException e) {
-            message = "서버 응답 시간이 초과됐어요. 다시 접속해주세요.";
+            message = "서버 응답 시간이 초과되었습니다.";
         } catch (IOException e) {
-            message = "연결이 끊겼어요. 서버와 네트워크를 확인해주세요.";
+            message = "연결이 끊어졌습니다. 네트워크 상태를 확인하십시오.";
         } finally {
             close();
             listener.disconnected(message);

@@ -44,16 +44,18 @@ public class LobbyWindowTests {
                 ConnectionWindow second = windows[1];
                 waitFor(() -> enabled(first, "팩맨 선택") && enabled(second, "팩맨 선택"), "두 대기 화면");
                 SwingUtilities.invokeAndWait(() -> {
+                    checkLobbySize(first, "준비");
                     check(!button(first, "준비").isEnabled(), "역할 선택 전 준비 버튼");
                     button(first, "팩맨 선택").doClick(0);
                 });
                 expectLabel(first, "나 · 팩맨 · 준비 전");
+                expectLabel(first, "준비 대기 중");
                 expectLabel(second, "상대 · 팩맨 · 준비 전");
 
                 click(second, "소리 끄기");
                 waitFor(() -> enabled(second, "소리 켜기") && enabled(first, "소리 끄기"), "창별 음소거");
                 click(second, "팩맨 선택");
-                expectLabel(second, "상대가 이미 선택한 역할이에요. 다른 역할을 선택해 주세요.");
+                expectLabel(second, "상대방이 이미 선택한 역할입니다.");
                 click(second, "유령 선택");
                 expectLabel(second, "나 · 유령 · 준비 전");
                 expectLabel(first, "상대 · 유령 · 준비 전");
@@ -65,6 +67,7 @@ public class LobbyWindowTests {
                     check(!ready.isEnabled(), "준비 요청 중 중복 클릭 방지");
                 });
                 expectLabel(first, "나 · 팩맨 · 준비 완료");
+                expectLabel(first, "상대방 준비 대기 중");
                 expectLabel(second, "상대 · 팩맨 · 준비 완료");
                 SwingUtilities.invokeAndWait(() -> {
                     check(label(first, "역할 선택과 준비") != null, "한 명만 준비하면 대기");
@@ -72,8 +75,8 @@ public class LobbyWindowTests {
                 });
 
                 click(second, "준비");
-                expectLabel(first, "1라운드 게임 시작");
-                expectLabel(second, "1라운드 게임 시작");
+                expectLabel(first, "1라운드");
+                expectLabel(second, "1라운드");
                 expectLabel(first, "내 역할 · 팩맨");
                 expectLabel(second, "내 역할 · 유령");
                 checkStart(first, second);
@@ -85,8 +88,8 @@ public class LobbyWindowTests {
                 waitFor(() -> enabled(second, "소리 켜기"), "재대결 뒤에도 음소거 유지");
 
                 click(second, "연결 해제");
-                expectLabel(second, "연결을 해제했어요.");
-                expectLabel(first, "상대가 게임을 나갔어요.");
+                expectLabel(second, "연결 해제 완료");
+                expectLabel(first, "상대방이 퇴장했습니다.");
                 expectLabel(first, "상대 · 접속 대기");
                 expectLabel(first, "나 · 팩맨 · 준비 전");
                 waitFor(() -> enabled(first, "준비"), "퇴장 후 다시 준비 가능");
@@ -99,11 +102,11 @@ public class LobbyWindowTests {
                 expectLabel(first, "나  0 : 1  상대");
                 expectLabel(second, "나  1 : 0  상대");
                 click(second, "연결 해제");
-                expectLabel(first, "상대가 게임을 나갔어요.");
+                expectLabel(first, "상대방이 퇴장했습니다.");
                 reconnectAndStart(first, second, 5);
                 waitFor(() -> bothShow(first, second, "3"), "시작 카운트다운 도중 연결 단절");
                 closeTransport(second);
-                expectLabel(first, "상대와 연결이 끊겼어요.");
+                expectLabel(first, "상대방과의 연결이 끊어졌습니다.");
                 expectLabel(first, "나 · 팩맨 · 준비 전");
                 expectLabel(first, "상대 · 접속 대기");
                 waitFor(() -> enabled(second, "접속하기"), "연결이 끊긴 창은 접속 화면으로 복귀");
@@ -111,7 +114,7 @@ public class LobbyWindowTests {
                 checkStart(first, second);
 
                 server.close();
-                waitFor(() -> bothShow(first, second, "서버와 연결이 종료됐어요."),
+                waitFor(() -> bothShow(first, second, "서버 연결이 종료되었습니다."),
                         "게임 도중 서버 종료 시 양쪽 접속 화면 복귀");
                 waitFor(() -> enabled(first, "접속하기") && enabled(second, "접속하기"),
                         "서버 종료 후 접속 버튼 재활성화");
@@ -139,7 +142,7 @@ public class LobbyWindowTests {
         expectLabel(first, "상대 · 유령 · 준비 완료");
         expectLabel(first, "나 · 팩맨 · 준비 전");
         click(first, "준비");
-        waitFor(() -> bothShow(first, second, round + "라운드 게임 시작"), "재접속 후 다음 라운드 시작");
+        waitFor(() -> bothShow(first, second, round + "라운드"), "재접속 후 다음 라운드 시작");
     }
 
     private static void closeTransport(ConnectionWindow window) throws Exception {
@@ -328,6 +331,8 @@ public class LobbyWindowTests {
         expectLabel(second, "상대 · " + firstRole + " · 준비 전");
 
         SwingUtilities.invokeAndWait(() -> {
+            check(label(first, "역할 교대 완료") != null, "역할 교대 안내");
+            checkLobbySize(first, "재대결 준비");
             JButton ready = button(first, "재대결 준비");
             check(ready.getActionListeners().length == 1, "재대결 준비 이벤트 한 번 등록");
             ready.doClick(0);
@@ -342,7 +347,7 @@ public class LobbyWindowTests {
         });
 
         click(second, "재대결 준비");
-        waitFor(() -> bothShow(first, second, round + "라운드 게임 시작"), "서버가 안내한 다음 라운드 시작");
+        waitFor(() -> bothShow(first, second, round + "라운드"), "서버가 안내한 다음 라운드 시작");
         expectLabel(first, "내 역할 · " + firstRole);
         expectLabel(second, "내 역할 · " + secondRole);
         ConnectionWindow pacman = round % 2 == 0 ? second : first;
@@ -386,6 +391,22 @@ public class LobbyWindowTests {
     private static boolean matchesBoth(JComponent[] boards, int x, int y, int color) {
         return NetworkGameplayTests.pixel(boards[0], x, y) == color
                 && NetworkGameplayTests.pixel(boards[1], x, y) == color;
+    }
+
+    private static void checkLobbySize(ConnectionWindow window, String readyText) {
+        java.awt.Dimension original = window.getSize();
+        for (int[] size : new int[][] {{480, 400}, {640, 480}, {720, 820}}) {
+            window.setSize(size[0], size[1]);
+            window.validate();
+            for (String text : new String[] {"팩맨 선택", "유령 선택", readyText, "연결 해제", "소리 끄기"}) {
+                JButton control = button(window, text);
+                check(control != null && control.getVisibleRect().height >= control.getPreferredSize().height
+                        && control.getVisibleRect().width >= control.getPreferredSize().width,
+                        size[0] + "x" + size[1] + " 버튼 잘림 / " + text);
+            }
+        }
+        window.setSize(original);
+        window.validate();
     }
 
     private static void click(ConnectionWindow window, String text) throws Exception {

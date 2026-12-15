@@ -26,7 +26,7 @@ public class ConnectionWindow extends JFrame {
     private final SoundManager sound = new SoundManager();
     private final JButton soundButton = new JButton("소리 끄기");
     private final JPanel connectActions = ArcadeTheme.plain(new BorderLayout(12, 0));
-    private final JLabel statusLabel = new JLabel("서버 주소와 포트를 입력하고 접속해주세요.");
+    private final JLabel statusLabel = new JLabel("서버 PC의 IP 주소 입력");
     private final CardLayout cards = new CardLayout();
     private final JPanel screens = new JPanel(cards);
     private ServerConnection connection;
@@ -37,9 +37,9 @@ public class ConnectionWindow extends JFrame {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(true);
 
-        JPanel panel = ArcadeTheme.backdrop(new BorderLayout(0, 18));
+        JPanel panel = ArcadeTheme.plain(new BorderLayout(0, 18));
         panel.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
-        panel.add(ArcadeTheme.hero(true), BorderLayout.NORTH);
+        panel.add(ArcadeTheme.hero(), BorderLayout.NORTH);
 
         JPanel center = ArcadeTheme.plain(new BorderLayout(0, 18));
         JPanel fields = new JPanel(new GridBagLayout());
@@ -79,7 +79,6 @@ public class ConnectionWindow extends JFrame {
         fields.add(connectActions, layout);
         center.add(ArcadeTheme.label("01  /  대전 서버에 접속", 18, ArcadeTheme.TEXT), BorderLayout.NORTH);
         center.add(fields, BorderLayout.CENTER);
-        center.add(ArcadeTheme.label("서버를 실행한 친구의 IP로 접속하세요", 13, ArcadeTheme.MUTED), BorderLayout.SOUTH);
         panel.add(center, BorderLayout.CENTER);
         JPanel footer = ArcadeTheme.plain(new java.awt.GridLayout(0, 1, 0, 12));
         statusLabel.setForeground(ArcadeTheme.CYAN);
@@ -87,7 +86,13 @@ public class ConnectionWindow extends JFrame {
         footer.add(statusLabel);
         footer.add(ArcadeTheme.label("2 PLAYERS    /    180 SECONDS    /    ONE WINNER", 11, ArcadeTheme.MUTED));
         panel.add(footer, BorderLayout.SOUTH);
-        javax.swing.JScrollPane connectScroll = new javax.swing.JScrollPane(new ConnectViewport(panel));
+        // 창이 커져도 입력란 사이의 간격은 유지하고, 높이가 부족할 때만 스크롤한다.
+        JPanel background = ArcadeTheme.backdrop(new GridBagLayout());
+        GridBagConstraints form = new GridBagConstraints();
+        form.weightx = 1;
+        form.fill = GridBagConstraints.HORIZONTAL;
+        background.add(panel, form);
+        javax.swing.JScrollPane connectScroll = new javax.swing.JScrollPane(new ConnectViewport(background));
         connectScroll.setBorder(BorderFactory.createEmptyBorder());
         connectScroll.getVerticalScrollBar().setUnitIncrement(20);
         connectScroll.setPreferredSize(new java.awt.Dimension(720,
@@ -126,7 +131,9 @@ public class ConnectionWindow extends JFrame {
         public int getScrollableUnitIncrement(java.awt.Rectangle r, int orientation, int direction) { return 20; }
         public int getScrollableBlockIncrement(java.awt.Rectangle r, int orientation, int direction) { return Math.max(20, r.height - 20); }
         public boolean getScrollableTracksViewportWidth() { return true; }
-        public boolean getScrollableTracksViewportHeight() { return false; }
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() != null && getParent().getHeight() >= getPreferredSize().height;
+        }
     }
 
     private void fitToScreen() {
@@ -149,7 +156,7 @@ public class ConnectionWindow extends JFrame {
         sound.play("click");
         String host = hostField.getText().trim();
         if (host.isEmpty()) {
-            statusLabel.setText("서버 주소를 입력해주세요.");
+            statusLabel.setText("서버 주소가 필요합니다.");
             hostField.requestFocusInWindow();
             return;
         }
@@ -158,7 +165,7 @@ public class ConnectionWindow extends JFrame {
             port = Integer.parseInt(portField.getText().trim());
             if (port < 1 || port > 65535) throw new NumberFormatException();
         } catch (NumberFormatException e) {
-            statusLabel.setText("포트는 1~65535 사이 숫자로 입력해주세요.");
+            statusLabel.setText("포트 번호는 1~65535 사이여야 합니다.");
             portField.requestFocusInWindow();
             return;
         }
@@ -167,7 +174,7 @@ public class ConnectionWindow extends JFrame {
         connection = attempt;
         setFieldsEnabled(false);
         connectButton.setText("접속 취소");
-        statusLabel.setText("서버에 접속하는 중이에요...");
+        statusLabel.setText("서버 접속 중...");
         attempt.connect(host, port, new ServerConnection.Listener() {
             @Override
             public void connected() {
@@ -175,7 +182,7 @@ public class ConnectionWindow extends JFrame {
                 SwingUtilities.invokeLater(() -> {
                     if (connection != attempt) return;
                     connectButton.setText("연결 해제");
-                    statusLabel.setText("서버에 접속했어요.");
+                    statusLabel.setText("서버 접속 완료");
                 });
             }
 
@@ -209,7 +216,7 @@ public class ConnectionWindow extends JFrame {
             connection = null;
             previous.leave();
         }
-        showConnect("연결을 해제했어요.");
+        showConnect("연결 해제 완료");
     }
 
     private void showLobby(long playerId, ServerConnection attempt) {
