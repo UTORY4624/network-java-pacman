@@ -99,36 +99,49 @@ final class ArcadeTheme {
         };
     }
 
-    static JPanel hero(boolean compact) {
+    static JPanel hero() {
         JPanel hero = plain(new BorderLayout(0, 10));
-        JPanel words = plain(new GridLayout(0,1,0,4));
-        words.add(label("2 PLAYER  /  MAZE CHASE", 12, CYAN));
-        words.add(label("잡아봐", compact ? 36 : 52, YELLOW));
-        words.add(label(compact ? "역할을 고르고, 추격전을 시작하세요" : "도망칠 것인가, 쫓을 것인가", 16, TEXT));
+        JPanel words = plain(new BorderLayout(0, 4));
+        words.add(label("2 PLAYER  /  MAZE CHASE", 12, CYAN), BorderLayout.NORTH);
+        words.add(label("잡아봐", 36, YELLOW), BorderLayout.CENTER);
         hero.add(words, BorderLayout.CENTER);
-        JLabel art = new JLabel(new CharacterIcon(false, compact ? 70 : 100));
+        JLabel art = new JLabel(new CharacterIcon(false, 70));
         art.setBorder(BorderFactory.createEmptyBorder(0,12,0,16));
         hero.add(art, BorderLayout.EAST);
         return hero;
     }
 
     static JPanel roleCard(JButton button, boolean ghost) {
-        JPanel card = new JPanel(new BorderLayout(0,12));
+        JLabel icon = new JLabel(new CharacterIcon(ghost, 76), SwingConstants.CENTER);
+        JPanel copy = plain(new BorderLayout(0, 6));
+        JLabel title = label(ghost ? "GHOST" : "PACMAN", 22, ghost ? PINK : YELLOW);
+        title.setHorizontalAlignment(SwingConstants.CENTER);
+        copy.add(title, BorderLayout.NORTH);
+        JLabel description = label(ghost ? "팩맨의 먹이 수집 저지" : "먹이 180개 수집", 12, MUTED);
+        description.setHorizontalAlignment(SwingConstants.CENTER);
+        copy.add(description, BorderLayout.CENTER);
+        JPanel details = plain(new BorderLayout(0, 14));
+        details.add(icon, BorderLayout.NORTH);
+        details.add(copy, BorderLayout.CENTER);
+        JPanel center = plain(new GridBagLayout());
+        center.add(details);
+        button(button, ghost ? PINK : YELLOW);
+        JPanel card = new JPanel(new BorderLayout(0, 10)) {
+            @Override public void doLayout() {
+                // 창이 작아지면 선택 버튼을 남기고 그림과 설명부터 줄인다.
+                Insets edges = getInsets();
+                int space = getHeight() - edges.top - edges.bottom - button.getPreferredSize().height - 10;
+                int textHeight = copy.getPreferredSize().height;
+                copy.setVisible(space >= textHeight);
+                icon.setVisible(space >= textHeight + 14 + icon.getPreferredSize().height);
+                super.doLayout();
+            }
+        };
         card.setBackground(PANEL);
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(53,66,96)),
-                BorderFactory.createEmptyBorder(20,18,18,18)));
-        JLabel icon = new JLabel(new CharacterIcon(ghost, 76), SwingConstants.CENTER);
-        card.add(icon, BorderLayout.NORTH);
-        JPanel copy = plain(new GridLayout(0,1,0,6));
-        JLabel title = label(ghost ? "GHOST" : "PACMAN", 22, ghost ? PINK : YELLOW);
-        title.setHorizontalAlignment(SwingConstants.CENTER);
-        copy.add(title);
-        JLabel description = label(ghost ? "추격하고 길목을 막아라" : "먹이를 모으고 끝까지 살아남아라", 12, MUTED);
-        description.setHorizontalAlignment(SwingConstants.CENTER);
-        copy.add(description);
-        card.add(copy, BorderLayout.CENTER);
-        button(button, ghost ? PINK : YELLOW);
+                BorderFactory.createEmptyBorder(6,12,6,12)));
+        card.add(center, BorderLayout.CENTER);
         card.add(button, BorderLayout.SOUTH);
         return card;
     }

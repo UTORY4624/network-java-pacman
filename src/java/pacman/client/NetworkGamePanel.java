@@ -211,7 +211,7 @@ final class NetworkGamePanel extends JPanel {
         super.paintComponent(graphics);
         if (map.isEmpty()) {
             graphics.setColor(Color.WHITE);
-            graphics.drawString("맵 파일을 찾을 수 없어요.", 12, 20);
+            graphics.drawString("맵 파일을 찾을 수 없습니다.", 12, 20);
             return;
         }
 

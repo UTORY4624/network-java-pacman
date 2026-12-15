@@ -233,7 +233,7 @@ public class NetworkGameplayTests {
         check(sent.size() == 4, "inactive players cannot send movement");
         String departure = "{\"type\":\"PLAYER_LEFT\",\"playerId\":2,\"reason\":\"QUIT\"}";
         receive(lobby, departure);
-        check(hasLabel(lobby, "상대가 게임을 나갔어요."), "normal departure has its own notice");
+        check(hasLabel(lobby, "상대방이 퇴장했습니다."), "normal departure has its own notice");
         receive(lobby, state(1, 5, 6, "ACTIVE", true));
         press(board, "UP");
         check(sent.size() == 4 && pixel(board, 64, 64) == emptySelf,
@@ -243,6 +243,7 @@ public class NetworkGameplayTests {
                 + "{\"id\":3,\"role\":\"GHOST\",\"ready\":false}]}");
         receive(lobby, departure);
         check(hasLabel(lobby, "상대 · 유령 · 준비 전"), "duplicate departure cannot remove a replacement player");
+        check(!hasLabel(lobby, "상대방이 퇴장했습니다."), "새 상대 접속 후 이전 퇴장 안내 제거");
         receive(lobby, "{\"type\":\"GAME_START\",\"roundId\":2}");
         receive(lobby, state(2, 1, 6, "ACTIVE", true));
         press(board, "LEFT");
