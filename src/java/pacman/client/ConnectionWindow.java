@@ -23,6 +23,9 @@ public class ConnectionWindow extends JFrame {
     private final JTextField hostField = inputField("127.0.0.1");
     private final JTextField portField = inputField("5555");
     private final JButton connectButton = new JButton("접속하기");
+    private final SoundManager sound = new SoundManager();
+    private final JButton soundButton = new JButton("소리 끄기");
+    private final JPanel connectActions = ArcadeTheme.plain(new BorderLayout(12, 0));
     private final JLabel statusLabel = new JLabel("서버 주소와 포트를 입력하고 접속해주세요.");
     private final CardLayout cards = new CardLayout();
     private final JPanel screens = new JPanel(cards);
@@ -65,7 +68,15 @@ public class ConnectionWindow extends JFrame {
         layout.gridwidth = 2;
         layout.insets = new Insets(20, 0, 0, 0);
         ArcadeTheme.button(connectButton, ArcadeTheme.YELLOW);
-        fields.add(connectButton, layout);
+        ArcadeTheme.button(soundButton, ArcadeTheme.CYAN);
+        soundButton.addActionListener(event -> {
+            sound.setEnabled(!sound.isEnabled());
+            soundButton.setText(sound.isEnabled() ? "소리 끄기" : "소리 켜기");
+            if (sound.isEnabled()) sound.play("click");
+        });
+        connectActions.add(connectButton, BorderLayout.CENTER);
+        connectActions.add(soundButton, BorderLayout.EAST);
+        fields.add(connectActions, layout);
         center.add(ArcadeTheme.label("01  /  대전 서버에 접속", 18, ArcadeTheme.TEXT), BorderLayout.NORTH);
         center.add(fields, BorderLayout.CENTER);
         center.add(ArcadeTheme.label("서버를 실행한 친구의 IP로 접속하세요", 13, ArcadeTheme.MUTED), BorderLayout.SOUTH);
@@ -90,6 +101,7 @@ public class ConnectionWindow extends JFrame {
             @Override
             public void windowClosed(WindowEvent event) {
                 disconnect();
+                sound.close();
             }
         });
         pack();
@@ -134,6 +146,7 @@ public class ConnectionWindow extends JFrame {
             return;
         }
 
+        sound.play("click");
         String host = hostField.getText().trim();
         if (host.isEmpty()) {
             statusLabel.setText("서버 주소를 입력해주세요.");
@@ -173,6 +186,7 @@ public class ConnectionWindow extends JFrame {
                     if ("WELCOME".equals(message.get("type"))) {
                         showLobby((Long) message.get("playerId"), attempt);
                     } else if (lobby != null) {
+                        if ("PLAYER_LEFT".equals(message.get("type"))) sound.stopAll();
                         lobby.receive(message);
                     }
                 });
@@ -199,7 +213,8 @@ public class ConnectionWindow extends JFrame {
     }
 
     private void showLobby(long playerId, ServerConnection attempt) {
-        lobby = new LobbyPanel(playerId, attempt::send, this::disconnect);
+        lobby = new LobbyPanel(playerId, attempt::send, this::disconnect, sound::play);
+        lobby.addSoundButton(soundButton);
         screens.add(lobby, "lobby");
         cards.show(screens, "lobby");
         getRootPane().setDefaultButton(null);
@@ -209,6 +224,8 @@ public class ConnectionWindow extends JFrame {
 
     private void showConnect(String message) {
         connection = null;
+        sound.stopAll();
+        connectActions.add(soundButton, BorderLayout.EAST);
         cards.show(screens, "connect");
         if (lobby != null) {
             lobby.close();

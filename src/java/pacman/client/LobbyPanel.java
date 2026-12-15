@@ -29,6 +29,8 @@ final class LobbyPanel extends JPanel {
     private final JLabel gameTitle = new JLabel();
     private final JLabel gameRole = new JLabel();
     private final NetworkGamePanel board;
+    private final JPanel actions = ArcadeTheme.plain(new BorderLayout(12, 0));
+    private final Consumer<String> play;
     private final JPanel result = ArcadeTheme.plain(new GridBagLayout());
     private final JLabel resultRound = ArcadeTheme.label("", 16, ArcadeTheme.CYAN);
     private final JLabel resultTitle = ArcadeTheme.label("", 48, ArcadeTheme.YELLOW);
@@ -49,10 +51,15 @@ final class LobbyPanel extends JPanel {
     private boolean supportsReady;
 
     LobbyPanel(long playerId, Consumer<String> send, Runnable disconnect) {
+        this(playerId, send, disconnect, name -> {});
+    }
+
+    LobbyPanel(long playerId, Consumer<String> send, Runnable disconnect, Consumer<String> play) {
         super(new BorderLayout(0, 20));
+        this.play = play;
         setBackground(ArcadeTheme.BG);
         this.playerId = playerId;
-        board = new NetworkGamePanel(playerId, send);
+        board = new NetworkGamePanel(playerId, send, play);
         setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
 
         JPanel lobby = ArcadeTheme.plain(new BorderLayout(0, 20));
@@ -109,18 +116,24 @@ final class LobbyPanel extends JPanel {
         JButton leave = new JButton("연결 해제");
         ArcadeTheme.button(leave, ArcadeTheme.MUTED);
         leave.addActionListener(event -> disconnect.run());
-        footer.add(leave, BorderLayout.SOUTH);
+        actions.add(leave, BorderLayout.CENTER);
+        footer.add(actions, BorderLayout.SOUTH);
         add(footer, BorderLayout.SOUTH);
 
         pacman.addActionListener(event -> selectRole("PACMAN", send));
         ghost.addActionListener(event -> selectRole("GHOST", send));
         ready.addActionListener(event -> {
+            play.accept("click");
             readyPending = true;
             notice.setText("준비 상태를 보내는 중이에요.");
             updateButtons();
             send.accept("READY");
         });
         updateButtons();
+    }
+
+    void addSoundButton(JButton button) {
+        actions.add(button, BorderLayout.EAST);
     }
 
     void receive(Map<String, Object> message) {
@@ -174,6 +187,7 @@ final class LobbyPanel extends JPanel {
     }
 
     private void selectRole(String selected, Consumer<String> send) {
+        play.accept("click");
         pendingRole = selected;
         notice.setText("역할 선택을 보내는 중이에요.");
         updateButtons();
@@ -245,6 +259,7 @@ final class LobbyPanel extends JPanel {
         if (role == null || (!"PACMAN".equals(winner) && !"GHOST".equals(winner))) return;
 
         boolean won = role.equals(winner);
+        play.accept(won ? "win" : "lose");
         boolean isPacman = "PACMAN".equals(role);
         resultRound.setText(message.get("roundId") + "라운드 결과");
         resultTitle.setText(won ? "승리" : "패배");

@@ -24,6 +24,8 @@ final class GameState {
     int lives = INITIAL_LIVES;
     int remainingMs = ROUND_TIME_MS;
     int powerRemainingMs;
+    private int ghostCaughtCount;
+    private int powerPickupCount;
     long sequence;
     String phase = "PLAYING";
     private RoundResult result;
@@ -133,6 +135,7 @@ final class GameState {
                     if (map.contains(x, y) && powerItems[y][x]) {
                         powerItems[y][x] = false;
                         powerRemainingMs = 5000;
+                        powerPickupCount++;
                         changed = true;
                     }
                 }
@@ -144,6 +147,7 @@ final class GameState {
             if (!ghostWasWaiting && "ACTIVE".equals(ghost.status) && (sameCell || crossed)) {
                 changed = true;
                 if (powerRemainingMs > 0) {
+                    ghostCaughtCount++;
                     reset(ghost, "RETURNING", 3000);
                 } else {
                     lives--;
@@ -263,13 +267,18 @@ final class GameState {
             }
         }
         int respawnSeconds = "RESPAWNING".equals(pacman.status) ? (pacman.waitRemainingMs + 999) / 1000 : 0;
-        return Json.object("type", "GAME_STATE", "roundId", roundId, "sequence", sequence,
+        Map<String, Object> state = Json.object("type", "GAME_STATE", "roundId", roundId, "sequence", sequence,
+                // 포획 직후 유령이 탐지 범위 밖으로 돌아가도 두 사용자 모두 포획 사실을 안다.
+                "ghostCaughtCount", ghostCaughtCount,
                 "startSeconds", (startRemainingMs + 999) / 1000,
                 "respawnSeconds", respawnSeconds,
                 "phase", phase, "remainingMs", remainingMs, "self", playerData(self),
                 "opponent", visible ? playerData(opponent) : null,
                 "food", Json.object("pellets", coordinates(self == ghost ? ghostPellets : pellets),
                         "powerItems", java.util.Collections.emptyList()));
+        // 유령에게는 멀리 있는 팩맨의 아이템 획득을 알리지 않는다.
+        if (self == pacman) state.put("powerPickupCount", powerPickupCount);
+        return state;
     }
 
     private Map<String, Object> playerData(PlayerState player) {

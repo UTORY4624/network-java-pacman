@@ -8,6 +8,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import javax.swing.Action;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -76,8 +77,10 @@ public class NetworkGameplayTests {
 
     private static void checkGameStatus() {
         List<String> sent = new ArrayList<>();
-        LobbyPanel pacman = new LobbyPanel(1, sent::add, () -> {});
-        LobbyPanel ghost = new LobbyPanel(2, sent::add, () -> {});
+        List<String> pacmanSounds = new ArrayList<>();
+        List<String> ghostSounds = new ArrayList<>();
+        LobbyPanel pacman = new LobbyPanel(1, sent::add, () -> {}, pacmanSounds::add);
+        LobbyPanel ghost = new LobbyPanel(2, sent::add, () -> {}, ghostSounds::add);
         LobbyPanel[] clients = {pacman, ghost};
         JComponent[] boards = new JComponent[clients.length];
         int pelletX = 90, pelletY = 130, powerX = 104, powerY = 128;
@@ -114,6 +117,8 @@ public class NetworkGameplayTests {
                     "both clients show the server power and return status");
         }
         check(hasLabel(pacman, "남은 먹이 · 0/1"), "pellet count updates");
+        check(pacmanSounds.equals(Arrays.asList("eat1")) && ghostSounds.isEmpty(),
+                "먹이 정보가 함께 바뀌어도 팩맨만 소리를 듣는다");
         press(boards[1], "UP");
         press(boards[0], "LEFT");
         check(sent.equals(Arrays.asList("MOVE LEFT")), "returning ghost waits while Pacman can still move");
@@ -133,6 +138,7 @@ public class NetworkGameplayTests {
                         && !hasLabel(ghost, "유령 복귀 대기 중") && hasLabel(ghost, "남은 시간 · 02:58"),
                 "active state clears the wait and a hidden Pacman does not leave stale data");
         receive(pacman, "{\"type\":\"PLAYER_LEFT\",\"playerId\":2}");
+        pacmanSounds.clear();
         receive(pacman, "{\"type\":\"GAME_START\",\"roundId\":2}");
         receive(pacman, gameState(1, 5, 177000, poweredPacman, normalGhost, initialFood));
         check(!hasLabel(pacman, "팩맨 재배치 대기 중") && !hasLabel(pacman, "팩맨 목숨 · 1")
@@ -142,6 +148,24 @@ public class NetworkGameplayTests {
         check(hasLabel(pacman, "남은 시간 · 03:00") && hasLabel(pacman, "팩맨 목숨 · 2")
                         && pixel(boards[0], pelletX, pelletY) != emptyPellet,
                 "new round sets status and food from its first snapshot");
+        receive(pacman, gameState(2, 2, 179000, normalPacman, "null", noFood));
+        check(pacmanSounds.equals(Arrays.asList("eat1")), "재대결에서 먹이 소리 초기화");
+
+        // 유령이 시작점으로 복귀해 화면에서 사라져도 포획음은 한 번만 재생한다.
+        Map<String, Object> caught = ServerJson.parse(gameState(2, 3, 178000, poweredPacman, "null", noFood));
+        caught.put("ghostCaughtCount", 1L);
+        caught.put("powerPickupCount", 1L);
+        pacman.receive(caught);
+        pacman.receive(caught);
+        caught.put("sequence", 4L);
+        pacman.receive(caught);
+        check(pacmanSounds.equals(Arrays.asList("eat1", "ghost_caught", "power")), "중복 포획음과 획득음 방지");
+        caught.put("sequence", 5L);
+        caught.put("powerPickupCount", 2L);
+        pacman.receive(caught);
+        receive(pacman, gameState(2, 6, 172000, normalPacman, "null", noFood));
+        check(pacmanSounds.equals(Arrays.asList("eat1", "ghost_caught", "power", "power", "power_end")),
+                "파워 재획득과 종료");
     }
 
     private static String gameState(long round, long sequence, long time, String self, String opponent, String food) {
