@@ -198,7 +198,7 @@ final class GameState {
     }
 
     private void reducePellets() {
-        // Keep the distribution stable across rounds; remove every fourth original pellet.
+        // 매 라운드 먹이 배치가 같도록 원본 맵의 먹이를 네 개씩 세어 마지막 하나를 뺀다.
         int index = 0;
         for (int y = 0; y < map.height; y++) for (int x = 0; x < map.width; x++) {
             if (pellets[y][x] && ++index % 4 == 0) pellets[y][x] = false;
@@ -210,7 +210,7 @@ final class GameState {
         int count = 0;
         for (boolean[] row : powerItems) for (boolean item : row) if (item) count++;
         for (boolean[] row : powerItems) Arrays.fill(row, false);
-        // Flood fill valid Pacman top-left positions, so items cannot land in sealed passages.
+        // 막힌 곳에 아이템이 놓이지 않도록 팩맨의 왼쪽 위 좌표를 기준으로 갈 수 있는 위치만 찾는다.
         boolean[][] visited = new boolean[map.height][map.width];
         java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
         List<int[]> candidates = new ArrayList<>();

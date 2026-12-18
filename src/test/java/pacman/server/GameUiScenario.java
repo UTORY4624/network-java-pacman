@@ -29,7 +29,7 @@ public final class GameUiScenario {
     public static void placePacmanByPowerItem(PacmanServer server) {
         synchronized (server) {
             GameState game = server.getGameState();
-            // Fix this item's position for the UI scenario; production placement is random.
+            // 실제 게임에서는 아이템 위치를 무작위로 정하지만 화면을 확인할 때는 한곳에 고정한다.
             game.powerItems[6][2] = true;
             game.pacman.requestedDirection = null;
             game.pacman.x = 1;

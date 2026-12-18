@@ -179,7 +179,7 @@ public class LobbyWindowTests {
             }
         });
 
-        // Center pixels at the original map's spawn tiles (26,45) and (26,21).
+        // 원본 맵의 시작 위치를 기준으로 팩맨(26, 45)과 유령(26, 21)의 중심 좌표를 픽셀 단위로 구한다.
         int centerX = 26 * 8 + 16, pacmanY = 45 * 8 + 16, ghostY = 21 * 8 + 16;
         waitFor(() -> {
             colors[0] = NetworkGameplayTests.pixel(boards[0], centerX, pacmanY);
@@ -192,7 +192,7 @@ public class LobbyWindowTests {
         SwingUtilities.invokeAndWait(() -> check(label(second, "남은 먹이 · 180/180") == null, "유령 먹이 개수 숨김"));
         int leftOfPacman = centerX - 18;
         int rightOfGhost = centerX + 18;
-        // The leftward route crosses the pellet at (24,46).
+        // 왼쪽으로 이동하면 (24, 46)에 있는 먹이를 지나간다.
         int pelletX = 24 * 8 + 10, pelletY = 46 * 8 + 10;
         int background = boards[0].getBackground().getRGB();
         SwingUtilities.invokeAndWait(() -> {
