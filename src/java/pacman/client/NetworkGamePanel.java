@@ -251,8 +251,8 @@ final class NetworkGamePanel extends JPanel {
         p.dispose();
     }
 
-    // Retarget from the displayed position, not the previous destination.
-    // Duplicate snapshots must not restart an in-flight animation.
+    // 새 좌표를 받으면 화면에 보이는 현재 위치에서부터 이동한다.
+    // 같은 좌표를 다시 받으면 진행 중인 애니메이션을 그대로 이어 간다.
     private static final class Motion {
         private Player target;
         private double shownX, shownY;
@@ -293,8 +293,8 @@ final class NetworkGamePanel extends JPanel {
             int dx = target == null ? 0 : next.x - target.x;
             int dy = target == null ? 0 : next.y - target.y;
             if (active && dx == 0 && dy == 0) { target = next; return; }
-            // Two cells can arrive in a 100ms snapshot at the Ghost's 11.5 cells/sec.
-            // Preserve prior corner waypoints; never interpolate an unknown diagonal.
+            // 유령은 초당 11.5칸을 이동하므로 100ms 사이에 좌표가 두 칸 바뀔 수 있다.
+            // 코너를 대각선으로 가로지르지 않도록 이전에 받은 경유지를 유지한다.
             boolean continuous = active && (dx == 0 || dy == 0)
                     && Math.abs(dx) + Math.abs(dy) <= 2 * TILE_SIZE;
             if (continuous && route.size() < 4) {

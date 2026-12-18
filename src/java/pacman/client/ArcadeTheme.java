@@ -5,7 +5,7 @@ import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.plaf.basic.BasicButtonUI;
 
-/** Shared Swing styling; no resources, timers or network dependencies. */
+/** 리소스나 타이머, 네트워크 연결 없이 여러 화면에서 쓸 수 있는 Swing 공통 스타일이다. */
 final class ArcadeTheme {
     static final Color BG = new Color(11, 15, 29);
     static final Color PANEL = new Color(21, 28, 48);
